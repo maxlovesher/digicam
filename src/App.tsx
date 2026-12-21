@@ -12,6 +12,7 @@ import { ExportCanceled, exportItems } from './engine/export';
 import { BUILTIN_TEMPLATES, defaultSettings, mergeSettings, scaleSettings, type DeepPartial } from './lib/defaults';
 import { FEATURED_TEMPLATES } from './lib/featured';
 import { decodeImage, downloadBlob, isImageFile, isVideoFile, LUT_EXT, PRESET_EXT, readVideo, slug, stem } from './lib/files';
+import { isTyping, usesArrows } from './lib/keys';
 import { addLut, parseCube, type Lut } from './lib/luts';
 import { loadUserTemplates, newId, saveUserTemplates, templatesFromJson, templatesToJson } from './lib/storage';
 import type { Look, Photo, Settings, Template } from './lib/types';
@@ -42,11 +43,6 @@ interface Snapshot {
   looks: Record<string, Look>;
 }
 const HISTORY_LIMIT = 60;
-
-const isTyping = (e: KeyboardEvent) => {
-  const el = e.target as HTMLElement | null;
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
-};
 
 export default function App() {
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -398,7 +394,7 @@ export default function App() {
     } else if (mod && key === 'v' && clipboard.current) {
       e.preventDefault();
       pasteSettings();
-    } else if (!mod && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && photos.length) {
+    } else if (!mod && !usesArrows(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && photos.length) {
       const i = photos.findIndex((p) => p.id === activeId);
       const next = photos[(i + (e.key === 'ArrowRight' ? 1 : -1) + photos.length) % photos.length];
       setActiveId(next.id);

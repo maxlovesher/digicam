@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Renderer } from '../engine/renderer';
 import { decodeImage, formatTime } from '../lib/files';
+import { usesCharacters } from '../lib/keys';
 import type { Photo, Settings } from '../lib/types';
 import { computeHistogram, type HistogramData } from './Histogram';
 
@@ -300,8 +301,7 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
   toggleRef.current = togglePlay;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (usesCharacters(e)) return;
       if (e.key === '\\') setShowBefore((v) => !v);
       if (e.key === ' ' && videoRef.current?.getAttribute('src')) {
         e.preventDefault();
