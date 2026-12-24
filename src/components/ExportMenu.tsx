@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 
 /** What the user picked in the menu. */
 export interface ExportOptions {
@@ -52,8 +53,9 @@ export function ExportMenu({ count, currentKind, busy, onExport }: Props) {
 
   return (
     <div className="menu" ref={ref}>
-      <button className="btn btn-accent" disabled={busy} onClick={() => setOpen(!open)} aria-expanded={open}>
-        Export
+      <button className="btn btn-accent" aria-label="Export" disabled={busy} onClick={() => setOpen(!open)} aria-expanded={open}>
+        <Icon name="export" />
+        <span className="export-text">Export</span>
       </button>
       {open && (
         <div className="menu-pop" role="menu">

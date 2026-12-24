@@ -3,10 +3,10 @@ import { identityCurve, isIdentity, makeSpline } from '../lib/curve';
 import type { CurveChannel, CurvePoint } from '../lib/types';
 
 const CHANNELS: { key: CurveChannel; label: string; color: string }[] = [
-  { key: 'master', label: 'RGB', color: '#e8e8ec' },
-  { key: 'red', label: 'Red', color: '#ff6b6b' },
-  { key: 'green', label: 'Green', color: '#5fd67c' },
-  { key: 'blue', label: 'Blue', color: '#6ba6ff' },
+  { key: 'master', label: 'RGB', color: '#1b1d20' },
+  { key: 'red', label: 'Red', color: '#d93a3a' },
+  { key: 'green', label: 'Green', color: '#1f9d48' },
+  { key: 'blue', label: 'Blue', color: '#2f74e0' },
 ];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -112,8 +112,8 @@ export function CurveEditor({ curve, onChange }: Props) {
       >
         <defs>
           <linearGradient id="curve-bg" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="#000" stopOpacity="0.35" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0.06" />
+            <stop offset="0" stopColor="#000" stopOpacity="0.14" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0.6" />
           </linearGradient>
         </defs>
         <rect width="255" height="255" fill="url(#curve-bg)" />

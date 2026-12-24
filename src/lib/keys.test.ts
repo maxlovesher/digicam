@@ -19,6 +19,12 @@ describe('keyboard focus checks', () => {
     expect(usesCharacters(dropdown)).toBe(true);
   });
 
+  it('leaves the arrows to the Simple mode dial', () => {
+    const dial = on('DIV', { role: 'slider' });
+    expect(usesArrows(dial)).toBe(true);
+    expect(isTyping(dial)).toBe(false);
+  });
+
   it('leaves every key to text fields', () => {
     for (const e of textFields) {
       expect(isTyping(e)).toBe(true);

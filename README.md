@@ -1,6 +1,7 @@
-# fiilter
+# DiGICam
 
-Grade photos and videos with Lightroom-style templates — build a look once, apply it to everything.
+Give photos and videos the look of an old digital camera, take new ones in the photo booth, or build your own looks with
+Lightroom-style controls and apply them to everything.
 
 Everything runs in your browser on the GPU (WebGL2). Photos and videos never leave your computer.
 
@@ -21,7 +22,7 @@ It's a static site — any static host works. Easiest: push the project to GitHu
 
 ## Featured templates (for every visitor)
 
-Drop exported template files (`*.fiilter.json`) into [`templates/`](templates/README.md) and push.
+Drop exported template files (`*.digicam.json`) into [`templates/`](templates/README.md) and push.
 They're built into the site and appear under **Featured** for everyone. Templates users save themselves
 stay in their own browser.
 
@@ -32,10 +33,15 @@ stay in their own browser.
   Light · Color (white balance, vibrance, saturation) · Color Mixer (all 8 colors × hue/sat/lum) ·
   Color Grading (shadows / midtones / highlights / global wheels, blending, balance) · Tone Curve (RGB + R/G/B) ·
   Effects (texture, clarity, dehaze, vignette + details, grain + details) · LUT (.cube)
+- **Digicam**: early-2000s compact camera effects — flash, glow, noise, color fringe, low-res and a burned-in date
+  (when the photo was taken, or your own text). Six ready-made digicam looks.
+- **Photo booth**: your camera with any look live on it, a countdown, and a strip, grid or single print to save or edit.
+  The camera is on only while the booth is taking pictures, and nothing is uploaded.
+- **Simple** or **Advanced**: a strip of looks with one dial at a time, or every panel at once.
 - Click any number to type a value; double-click a slider to reset it.
 - Name it and **Save** — templates are kept in the browser.
 - Or: **Import** → paste recipe text (`Exposure +0.6, Contrast -30, Orange: Hue +13 …`), Lightroom `.xmp` presets,
-  fiilter template files, or `.cube` LUTs. Dropping files on the window works too.
+  DiGICam look files, or `.cube` LUTs. Dropping files on the window works too.
 
 **Reuse it**
 - Drop in any number of photos/videos, click a template — every item gets the look (or just the current one).
@@ -54,7 +60,7 @@ stay in their own browser.
 - Full-resolution JPG/PNG (or 4K / 2048 / 1080 px for Instagram), one file or a ZIP, or straight into a folder
   (Chrome/Edge). Each item keeps its own settings.
 - **Export as .cube LUT** turns any template into a LUT for CapCut, Premiere, VN, Resolve or phone apps.
-  LUTs hold color only — grain, clarity, texture, dehaze and vignette can't be part of a LUT.
+  LUTs hold color only — grain, clarity, texture, dehaze, vignette and digicam effects can't be part of a LUT.
 
 ## Notes
 

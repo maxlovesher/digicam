@@ -6,8 +6,8 @@ under **Featured** in the template list.
 ## Add one
 
 1. In the app, build the look and save it.
-2. In the template list, open its **⋯** menu → **Export template file** (or **Export all**).
-3. Put the downloaded `something.fiilter.json` in this folder.
+2. In the template list, open its **⋯** menu → **Export look file** (or **Export all**).
+3. Put the downloaded `something.digicam.json` in this folder.
 4. Commit and push — the host rebuilds and the template is live.
 
 A file can hold one template or many. LUTs used by a template are included in the file automatically.

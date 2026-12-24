@@ -26,6 +26,7 @@ export function defaultSettings(): Settings {
     dehaze: 0,
     vignette: { amount: 0, midpoint: 50, roundness: 0, feather: 50 },
     grain: { amount: 0, size: 25, roughness: 50 },
+    digicam: { flash: 0, glow: 0, fringe: 0, noise: 0, lowres: 0, stamp: 0, stampFormat: null, stampText: null },
     curve: { master: identityCurve(), red: identityCurve(), green: identityCurve(), blue: identityCurve() },
     hsl,
     grading: { shadows: zone(), midtones: zone(), highlights: zone(), global: zone(), blending: 50, balance: 0 },
@@ -77,6 +78,9 @@ export function scaleSettings(s: Settings, k: number): Settings {
   }
   out.vignette.amount = Math.round(lerp(s.vignette.amount, 0));
   out.grain.amount = Math.round(lerp(s.grain.amount, 0, 0, 100));
+  for (const key of ['flash', 'glow', 'fringe', 'noise', 'lowres', 'stamp'] as const) {
+    out.digicam[key] = Math.round(lerp(s.digicam[key], 0, 0, 100));
+  }
   for (const c of HSL_COLORS) {
     out.hsl[c] = { hue: Math.round(lerp(s.hsl[c].hue, 0)), sat: Math.round(lerp(s.hsl[c].sat, 0)), lum: Math.round(lerp(s.hsl[c].lum, 0)) };
   }
@@ -336,5 +340,94 @@ export const BUILTIN_TEMPLATES: Template[] = [
         [255, 250],
       ],
     },
+  }),
+];
+
+/** Looks built around the digicam effects, shown as their own group. */
+export const DIGICAM_TEMPLATES: Template[] = [
+  builtin('digi-party', 'Party Flash', 'Hard flash, dark room, dated', {
+    contrast: 22,
+    highlights: -8,
+    shadows: -12,
+    whites: 6,
+    blacks: -8,
+    temp: -6,
+    tint: 4,
+    vibrance: 22,
+    saturation: 6,
+    clarity: 8,
+    digicam: { flash: 78, glow: 30, fringe: 28, noise: 34, lowres: 34, stamp: 100 },
+    grading: { shadows: { hue: 225, sat: 10 }, highlights: { hue: 50, sat: 5 } },
+  }),
+  builtin('digi-ccd', 'CCD Daylight', 'Punchy blue skies, thin highlights', {
+    exposure: 0.12,
+    contrast: 16,
+    highlights: 12,
+    shadows: 10,
+    whites: 16,
+    temp: -9,
+    tint: 3,
+    vibrance: 26,
+    saturation: 10,
+    digicam: { glow: 34, fringe: 30, noise: 12, lowres: 28 },
+    hsl: {
+      red: { sat: 10 },
+      orange: { hue: -4, sat: -4, lum: 8 },
+      green: { hue: -8, sat: 8 },
+      aqua: { hue: -10, sat: 14 },
+      blue: { hue: -8, sat: 20, lum: 4 },
+    },
+  }),
+  builtin('digi-night', 'Night Out', 'Glowing lights, noisy violet shadows', {
+    exposure: 0.35,
+    contrast: 10,
+    shadows: 18,
+    blacks: 14,
+    temp: -12,
+    tint: 12,
+    vibrance: 24,
+    digicam: { flash: 26, glow: 82, fringe: 40, noise: 62, lowres: 42, stamp: 100, stampFormat: 'time' },
+    grading: { shadows: { hue: 262, sat: 20 }, midtones: { hue: 285, sat: 6 }, highlights: { hue: 40, sat: 8 } },
+  }),
+  builtin('digi-summer', "Summer '04", 'Warm, faded, a little hazy', {
+    exposure: 0.2,
+    contrast: -6,
+    highlights: 8,
+    shadows: 16,
+    temp: 14,
+    tint: 4,
+    vibrance: 14,
+    dehaze: -8,
+    digicam: { glow: 46, fringe: 24, noise: 14, lowres: 36, stamp: 100, stampFormat: 'dmy' },
+    curve: {
+      master: [
+        [0, 16],
+        [128, 134],
+        [255, 250],
+      ],
+    },
+    grading: { shadows: { hue: 175, sat: 8 }, highlights: { hue: 45, sat: 14 } },
+  }),
+  builtin('digi-cool', 'Cool Pix', 'Icy whites and glossy blues', {
+    exposure: 0.25,
+    contrast: 12,
+    whites: 18,
+    temp: -20,
+    tint: -4,
+    vibrance: 10,
+    saturation: -6,
+    digicam: { flash: 30, glow: 40, fringe: 34, noise: 18, lowres: 32 },
+    grading: { shadows: { hue: 215, sat: 16 }, highlights: { hue: 195, sat: 10 } },
+  }),
+  builtin('digi-vga', 'VGA Phone', 'Tiny flip-phone photo', {
+    contrast: 14,
+    highlights: 16,
+    shadows: -8,
+    blacks: 10,
+    temp: 5,
+    tint: -8,
+    saturation: -16,
+    vignette: { amount: -18, feather: 70 },
+    digicam: { glow: 22, fringe: 46, noise: 48, lowres: 90 },
   }),
 ];

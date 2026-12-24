@@ -10,9 +10,10 @@ export function thumbRenderer(): Renderer {
 }
 
 /** Renders a graded thumbnail into a 2D canvas using one shared WebGL context. */
-export function drawThumb(target: HTMLCanvasElement, bitmap: ImageBitmap, settings: Settings): void {
+export function drawThumb(target: HTMLCanvasElement, bitmap: ImageBitmap, settings: Settings, takenAt: number | null = null): void {
   shared ??= new Renderer();
   shared.setImage(bitmap);
+  shared.stampDate = takenAt;
   shared.render(settings);
   if (target.width !== bitmap.width || target.height !== bitmap.height) {
     target.width = bitmap.width;

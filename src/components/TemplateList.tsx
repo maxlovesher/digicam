@@ -1,12 +1,15 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { drawThumb } from '../engine/thumbs';
+import { defaultSettings } from '../lib/defaults';
 import type { Settings, Template } from '../lib/types';
+import { Icon } from './Icon';
 
 export type ApplyScope = 'one' | 'all';
 
 interface Props {
   /** Site-wide templates shipped in /templates. */
   featured: Template[];
+  digicam: Template[];
   builtins: Template[];
   userTemplates: Template[];
   activeId: string | null;
@@ -27,12 +30,14 @@ interface Props {
   onImport: () => void;
 }
 
-/** A tiny render of the template on the current photo. */
-const TemplatePreview = memo(function TemplatePreview({ bitmap, settings }: { bitmap: ImageBitmap | null; settings: Settings }) {
+const NEUTRAL = defaultSettings();
+
+/** A tiny render of the template on the current photo; null settings show it untouched. */
+export const TemplatePreview = memo(function TemplatePreview({ bitmap, settings }: { bitmap: ImageBitmap | null; settings: Settings | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!bitmap) return;
-    const id = setTimeout(() => ref.current && drawThumb(ref.current, bitmap, settings), 120);
+    const id = setTimeout(() => ref.current && drawThumb(ref.current, bitmap, settings ?? NEUTRAL), 120);
     return () => clearTimeout(id);
   }, [bitmap, settings]);
   return bitmap ? <canvas ref={ref} className="tpl-thumb" aria-hidden /> : <span className="tpl-thumb tpl-thumb-empty" aria-hidden />;
@@ -61,7 +66,7 @@ function ItemMenu({ items, label }: { items: MenuItem[]; label: string }) {
   return (
     <div className="tpl-menu" ref={ref}>
       <button className="icon-btn" aria-label={`More actions for ${label}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        ⋯
+        <Icon name="more" />
       </button>
       {open && (
         <div className="tpl-menu-pop" role="menu">
@@ -113,15 +118,12 @@ function TemplateRow({
             onRenameDone?.(new FormData(e.currentTarget).get('name')?.toString().trim() || null);
           }}
         >
-          <input name="name" defaultValue={t.name} autoFocus onBlur={(e) => e.currentTarget.form?.requestSubmit()} maxLength={80} aria-label="Template name" />
+          <input name="name" defaultValue={t.name} autoFocus onBlur={(e) => e.currentTarget.form?.requestSubmit()} maxLength={80} aria-label="Look name" />
         </form>
       ) : (
-        <button className="tpl-main" onClick={onApply} onFocus={() => onHover(true)} onBlur={() => onHover(false)}>
+        <button className="tpl-main" title={t.note} onClick={onApply} onFocus={() => onHover(true)} onBlur={() => onHover(false)}>
           <TemplatePreview bitmap={bitmap} settings={t.settings} />
-          <span className="tpl-text">
-            <span className="tpl-name">{t.name}</span>
-            {t.note && <span className="tpl-note">{t.note}</span>}
-          </span>
+          <span className="tpl-name">{t.name}</span>
         </button>
       )}
       <ItemMenu items={menu} label={t.name} />
@@ -130,7 +132,7 @@ function TemplateRow({
 }
 
 export function TemplateList(props: Props) {
-  const { featured, builtins, userTemplates, activeId, scope, photoCount, previewBitmap } = props;
+  const { featured, digicam, builtins, userTemplates, activeId, scope, photoCount, previewBitmap } = props;
 
   const readOnlyRows = (list: Template[]) =>
     list.map((t) => (
@@ -142,8 +144,8 @@ export function TemplateList(props: Props) {
         onApply={() => props.onApply(t)}
         onHover={hover(t)}
         menu={[
-          { label: 'Copy to My templates', onClick: () => props.onDuplicate(t) },
-          { label: 'Export template file', onClick: () => props.onExport([t]) },
+          { label: 'Copy to My looks', onClick: () => props.onDuplicate(t) },
+          { label: 'Export look file', onClick: () => props.onExport([t]) },
           { label: 'Export as .cube LUT', onClick: () => props.onExportCube(t) },
         ]}
       />
@@ -155,8 +157,6 @@ export function TemplateList(props: Props) {
 
   return (
     <div className="templates">
-      <div className="panel-title">Templates</div>
-
       <form
         className="save-form"
         onSubmit={(e) => {
@@ -167,7 +167,7 @@ export function TemplateList(props: Props) {
           setName('');
         }}
       >
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name this look…" maxLength={80} aria-label="New template name" />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name this look…" maxLength={80} aria-label="New look name" />
         <button className="btn btn-accent" disabled={!name.trim()}>
           Save
         </button>
@@ -175,7 +175,7 @@ export function TemplateList(props: Props) {
 
       {photoCount > 1 && (
         <div className="scope">
-          <span className="muted">Clicking a template applies to</span>
+          <span className="muted">Looks apply to</span>
           <div className="seg small">
             <button className={`seg-btn${scope === 'all' ? ' is-active' : ''}`} onClick={() => props.onScope('all')}>
               All {photoCount}
@@ -189,7 +189,7 @@ export function TemplateList(props: Props) {
 
       <div className="tpl-group">
         <div className="tpl-group-head">
-          <span>My templates</span>
+          <span>My looks</span>
           <span className="tpl-group-actions">
             <button className="link-btn" onClick={props.onImport}>
               Import
@@ -203,7 +203,7 @@ export function TemplateList(props: Props) {
         </div>
         {userTemplates.length === 0 ? (
           <p className="empty-note">
-            Set the sliders from a reel, then name it above. It'll be here next time — one click applies it to every photo and video.
+            Looks you save show up here, ready for your next photos.
           </p>
         ) : (
           <ul className="tpl-list">
@@ -224,7 +224,7 @@ export function TemplateList(props: Props) {
                   { label: 'Overwrite with current settings', onClick: () => props.onUpdate(t) },
                   { label: 'Rename', onClick: () => setRenamingId(t.id) },
                   { label: 'Duplicate', onClick: () => props.onDuplicate(t) },
-                  { label: 'Export template file', onClick: () => props.onExport([t]) },
+                  { label: 'Export look file', onClick: () => props.onExport([t]) },
                   { label: 'Export as .cube LUT', onClick: () => props.onExportCube(t) },
                   { label: 'Delete', onClick: () => props.onDelete(t), danger: true },
                 ]}
@@ -242,6 +242,13 @@ export function TemplateList(props: Props) {
           <ul className="tpl-list">{readOnlyRows(featured)}</ul>
         </div>
       )}
+
+      <div className="tpl-group">
+        <div className="tpl-group-head">
+          <span>Digicam</span>
+        </div>
+        <ul className="tpl-list">{readOnlyRows(digicam)}</ul>
+      </div>
 
       <div className="tpl-group">
         <div className="tpl-group-head">

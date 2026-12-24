@@ -1,20 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Booth } from './components/Booth';
 import { EditPanel } from './components/EditPanel';
 import { ExportMenu, type ExportOptions } from './components/ExportMenu';
 import { Filmstrip } from './components/Filmstrip';
 import { Histogram, type HistogramData } from './components/Histogram';
+import { Icon } from './components/Icon';
 import { ImportDialog } from './components/ImportDialog';
+import { SimplePanel } from './components/SimplePanel';
 import { Slider } from './components/Slider';
 import { TemplateList, type ApplyScope } from './components/TemplateList';
 import { forgetPreview, Viewer } from './components/Viewer';
+import { Welcome } from './components/Welcome';
 import { bakeCube } from './engine/bake';
 import { ExportCanceled, exportItems } from './engine/export';
-import { BUILTIN_TEMPLATES, defaultSettings, mergeSettings, scaleSettings, type DeepPartial } from './lib/defaults';
+import { BUILTIN_TEMPLATES, DIGICAM_TEMPLATES, defaultSettings, mergeSettings, scaleSettings, type DeepPartial } from './lib/defaults';
+import { takenDate } from './lib/exif';
 import { FEATURED_TEMPLATES } from './lib/featured';
 import { decodeImage, downloadBlob, isImageFile, isVideoFile, LUT_EXT, PRESET_EXT, readVideo, slug, stem } from './lib/files';
 import { isTyping, usesArrows } from './lib/keys';
 import { addLut, parseCube, type Lut } from './lib/luts';
-import { loadUserTemplates, newId, saveUserTemplates, templatesFromJson, templatesToJson } from './lib/storage';
+import { drawSample, sampleFile } from './lib/sample';
+import { loadMode, loadUserTemplates, newId, saveMode, saveUserTemplates, type Mode, templatesFromJson, templatesToJson } from './lib/storage';
 import type { Look, Photo, Settings, Template } from './lib/types';
 import { parseXmp } from './lib/xmp';
 
@@ -44,6 +50,9 @@ interface Snapshot {
 }
 const HISTORY_LIMIT = 60;
 
+/** Looks shown off on the welcome screen. */
+const WELCOME_LOOKS = [DIGICAM_TEMPLATES[0], DIGICAM_TEMPLATES[2], DIGICAM_TEMPLATES[3]];
+
 export default function App() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -58,6 +67,12 @@ export default function App() {
   const [progress, setProgress] = useState<{ done: number; total: number; label: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [mode, setMode] = useState<Mode>(loadMode);
+  const [boothOpen, setBoothOpen] = useState(false);
+  const [welcome, setWelcome] = useState(true);
+  const [sample, setSample] = useState<ImageBitmap | null>(null);
+  // The name of a look just applied, shown over the photo for a moment. `n` restarts the animation.
+  const [announced, setAnnounced] = useState<{ name: string; n: number } | null>(null);
   const [, setHistoryTick] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const lutInput = useRef<HTMLInputElement>(null);
@@ -69,10 +84,15 @@ export default function App() {
 
   const active = photos.find((p) => p.id === activeId) ?? null;
   const current: Look = active ?? draft;
-  const allTemplates = useMemo(() => [...userTemplates, ...FEATURED_TEMPLATES, ...BUILTIN_TEMPLATES], [userTemplates]);
+  const allTemplates = useMemo(() => [...userTemplates, ...FEATURED_TEMPLATES, ...DIGICAM_TEMPLATES, ...BUILTIN_TEMPLATES], [userTemplates]);
   const currentTemplate = current.templateId ? (allTemplates.find((t) => t.id === current.templateId) ?? null) : null;
 
   useEffect(() => saveUserTemplates(userTemplates), [userTemplates]);
+
+  // Stands in for a photo on the welcome screen and in the look previews until there is one.
+  useEffect(() => {
+    void createImageBitmap(drawSample(1200)).then(setSample);
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -170,6 +190,7 @@ export default function App() {
 
   const applyTemplate = (t: Template) => {
     setHovered(null);
+    setAnnounced((a) => ({ name: t.name, n: (a?.n ?? 0) + 1 }));
     applyLook(lookFromTemplate(t));
   };
 
@@ -239,23 +260,23 @@ export default function App() {
   const duplicateTemplate = (t: Template) => {
     const copy: Template = { id: newId(), name: t.builtin ? t.name : `${t.name} copy`, settings: structuredClone(t.settings) };
     setUserTemplates((ts) => [copy, ...ts]);
-    setToast(`“${copy.name}” added to My templates`);
+    setToast(`“${copy.name}” added to My looks`);
   };
 
   const deleteTemplate = (t: Template) => {
-    if (window.confirm(`Delete the template “${t.name}”?`)) setUserTemplates((ts) => ts.filter((x) => x.id !== t.id));
+    if (window.confirm(`Delete the look “${t.name}”?`)) setUserTemplates((ts) => ts.filter((x) => x.id !== t.id));
   };
 
   const exportTemplates = (ts: Template[]) => {
     const blob = new Blob([templatesToJson(ts)], { type: 'application/json' });
-    downloadBlob(blob, ts.length === 1 ? `${slug(ts[0].name)}.fiilter.json` : 'fiilter-templates.json');
+    downloadBlob(blob, ts.length === 1 ? `${slug(ts[0].name)}.digicam.json` : 'digicam-looks.json');
   };
 
   const exportCube = (settings: Settings, name: string) => {
     try {
       const text = bakeCube(settings, name);
       downloadBlob(new Blob([text], { type: 'text/plain' }), `${slug(name)}.cube`);
-      setToast(`Saved ${slug(name)}.cube — grain, clarity and vignette aren't included (LUTs are color only)`);
+      setToast(`Saved ${slug(name)}.cube — grain, clarity, vignette and digicam effects aren't included (LUTs are color only)`);
     } catch (e) {
       setToast(`Couldn't make the LUT: ${errorText(e)}`);
     }
@@ -278,7 +299,7 @@ export default function App() {
     }
     if (imported.length) {
       setUserTemplates((ts) => [...imported, ...ts]);
-      setToast(`Imported ${plural(imported.length, 'template')}`);
+      setToast(`Imported ${plural(imported.length, 'look')}`);
     } else {
       setToast("Couldn't find any presets in that file.");
     }
@@ -318,7 +339,8 @@ export default function App() {
 
   // ---------- photos & videos ----------
 
-  const addFiles = async (files: File[]) => {
+  /** New items get `look` if one is given, otherwise the look being worked with. */
+  const addFiles = async (files: File[], look?: Look) => {
     const media = files.filter((f) => isVideoFile(f) || isImageFile(f));
     const presets = files.filter((f) => PRESET_EXT.test(f.name));
     const cubes = files.filter((f) => LUT_EXT.test(f.name));
@@ -328,9 +350,10 @@ export default function App() {
       if (!presets.length && !cubes.length && files.length) setToast("Those aren't files I can open (photos, videos, .xmp, .json, .cube).");
       return;
     }
-    // New items pick up the look you're working with.
-    const base: Look = photos.length === 0 ? draft : (lastApplied ?? blankLook());
-    const created: Photo[] = media.map((file) => ({
+    const dates = await Promise.all(media.map((f) => (isVideoFile(f) ? f.lastModified : takenDate(f))));
+    setWelcome(false);
+    const base: Look = look ?? (photos.length === 0 ? draft : (lastApplied ?? blankLook()));
+    const created: Photo[] = media.map((file, i) => ({
       ...lookOf(base),
       settings: structuredClone(base.settings),
       id: newId(),
@@ -338,9 +361,10 @@ export default function App() {
       file,
       name: file.name,
       thumb: null,
+      takenAt: dates[i],
     }));
     setPhotos((ps) => [...ps, ...created]);
-    setActiveId((id) => id ?? created[0].id);
+    setActiveId((id) => (look ? created[0].id : (id ?? created[0].id)));
 
     const failed: string[] = [];
     for (const p of created) {
@@ -358,14 +382,14 @@ export default function App() {
       }
     }
     if (failed.length) {
-      setToast(`Couldn't open ${failed.join(', ')}. HEIC/RAW photos and some HEVC videos need converting first.`);
+      setToast(`Couldn't open ${failed.join(', ')}. RAW photos and some HEVC videos need converting first.`);
     }
   };
 
   const addFilesRef = useRef(addFiles);
   addFilesRef.current = addFiles;
   useEffect(() => {
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__fiilter = { addFiles: (f: File[]) => addFilesRef.current(f) };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__digicam = { addFiles: (f: File[]) => addFilesRef.current(f) };
   }, []);
 
   const removePhoto = (id: string) => {
@@ -410,7 +434,7 @@ export default function App() {
 
   const runExport = async (opts: ExportOptions) => {
     if (opts.scope === 'cube') {
-      exportCube(current.settings, current.templateName ?? 'fiilter-look');
+      exportCube(current.settings, current.templateName ?? 'digicam-look');
       return;
     }
     const list = opts.scope === 'all' ? photos : active ? [active] : [];
@@ -446,11 +470,22 @@ export default function App() {
   // ---------- layout ----------
 
   const pickFiles = () => fileInput.current?.click();
+  const openSample = () =>
+    sampleFile()
+      .then((f) => addFiles([f]))
+      .catch((e) => setToast(errorText(e)));
+  const onWelcome = welcome && !photos.length;
+  const openBooth = () => {
+    document.querySelector<HTMLVideoElement>('.video-src')?.pause(); // a clip playing behind the booth would be heard
+    setBoothOpen(true);
+  };
+  const boothLooks = useMemo(() => [...DIGICAM_TEMPLATES, ...userTemplates, ...FEATURED_TEMPLATES, ...BUILTIN_TEMPLATES], [userTemplates]);
+  const previewBitmap = active?.thumb ?? sample;
   const viewerSettings = hovered ? hovered.settings : current.settings;
 
   return (
     <div
-      className="app"
+      className={`app is-${mode}`}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
@@ -465,23 +500,55 @@ export default function App() {
         addFiles([...e.dataTransfer.files]);
       }}
     >
-      <header className="topbar">
+      <header className={`topbar${onWelcome ? ' is-plain' : ''}`} inert={boothOpen}>
         <div className="brand">
-          <span className="brand-mark" aria-hidden>
-            <span />
-            <span />
+          <span className="logo" aria-hidden>
+            <Icon name="camera" />
           </span>
-          fiilter
+          <span className="wordmark">DiGICam</span>
         </div>
-        <div className="topbar-actions">
-          <button className="btn" onClick={pickFiles}>
-            Add photos & videos
-          </button>
-          <button className="btn" onClick={() => setImportOpen(true)}>
-            Import
-          </button>
-          <ExportMenu count={photos.length} currentKind={active?.kind ?? null} busy={!!progress} onExport={runExport} />
-        </div>
+        {!onWelcome && (
+          <>
+            <div className="seg mode" role="group" aria-label="Editor">
+              {(['simple', 'pro'] as const).map((m) => (
+                <button
+                  key={m}
+                  className={`seg-btn${mode === m ? ' is-active' : ''}`}
+                  aria-pressed={mode === m}
+                  onClick={() => {
+                    setMode(m);
+                    saveMode(m);
+                  }}
+                >
+                  {m === 'simple' ? 'Simple' : 'Advanced'}
+                </button>
+              ))}
+            </div>
+            <div className="topbar-actions">
+              <button className="icon-btn" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (Ctrl+Z)">
+                <Icon name="undo" />
+              </button>
+              <button className="icon-btn" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+                <Icon name="redo" />
+              </button>
+              <button className="btn" onClick={openBooth} title="Photo booth">
+                <Icon name="booth" />
+                <span className="btn-text">Photo booth</span>
+              </button>
+              {mode === 'pro' && (
+                <button className="btn" onClick={() => setImportOpen(true)} title="Import a recipe, preset or LUT">
+                  <Icon name="import" />
+                  <span className="btn-text">Import look</span>
+                </button>
+              )}
+              <button className="btn add-btn" onClick={pickFiles} title="Add photos & videos">
+                <Icon name="add" />
+                <span className="btn-text">Add photos</span>
+              </button>
+              <ExportMenu count={photos.length} currentKind={active?.kind ?? null} busy={!!progress} onExport={runExport} />
+            </div>
+          </>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -506,30 +573,33 @@ export default function App() {
         />
       </header>
 
-      <aside className="left">
-        <TemplateList
-          featured={FEATURED_TEMPLATES}
-          builtins={BUILTIN_TEMPLATES}
-          userTemplates={userTemplates}
-          activeId={current.templateId}
-          scope={scope}
-          photoCount={photos.length}
-          previewBitmap={active?.thumb ?? null}
-          onScope={setScope}
-          onApply={applyTemplate}
-          onHover={setHovered}
-          onSaveNew={saveNewTemplate}
-          onUpdate={updateTemplate}
-          onRename={renameTemplate}
-          onDelete={deleteTemplate}
-          onDuplicate={duplicateTemplate}
-          onExport={exportTemplates}
-          onExportCube={(t) => exportCube(t.settings, t.name)}
-          onImport={() => setImportOpen(true)}
-        />
-      </aside>
+      {mode === 'pro' && (
+        <aside className="left" inert={boothOpen || onWelcome}>
+          <TemplateList
+            featured={FEATURED_TEMPLATES}
+            digicam={DIGICAM_TEMPLATES}
+            builtins={BUILTIN_TEMPLATES}
+            userTemplates={userTemplates}
+            activeId={current.templateId}
+            scope={scope}
+            photoCount={photos.length}
+            previewBitmap={previewBitmap}
+            onScope={setScope}
+            onApply={applyTemplate}
+            onHover={setHovered}
+            onSaveNew={saveNewTemplate}
+            onUpdate={updateTemplate}
+            onRename={renameTemplate}
+            onDelete={deleteTemplate}
+            onDuplicate={duplicateTemplate}
+            onExport={exportTemplates}
+            onExportCube={(t) => exportCube(t.settings, t.name)}
+            onImport={() => setImportOpen(true)}
+          />
+        </aside>
+      )}
 
-      <main className="center">
+      <main className="center" inert={boothOpen || onWelcome}>
         <Viewer
           photo={active}
           settings={viewerSettings}
@@ -538,56 +608,93 @@ export default function App() {
           onHistogram={setHistogram}
           onTrim={(trim) => activeId && setPhotos((ps) => ps.map((p) => (p.id === activeId ? { ...p, trim } : p)))}
         />
-        {photos.length > 0 && (
+        {photos.length > (mode === 'simple' ? 1 : 0) && (
           <Filmstrip photos={photos} activeId={activeId} onSelect={setActiveId} onRemove={removePhoto} onAdd={pickFiles} />
+        )}
+        {mode === 'simple' && (
+          <SimplePanel
+            look={current}
+            groups={[
+              { label: 'My looks', templates: userTemplates },
+              { label: 'Featured', templates: FEATURED_TEMPLATES },
+              { label: 'Digicam', templates: DIGICAM_TEMPLATES },
+              { label: 'Starter', templates: BUILTIN_TEMPLATES },
+            ]}
+            previewBitmap={previewBitmap}
+            hasStrength={!!currentTemplate}
+            scope={scope}
+            photoCount={photos.length}
+            onScope={setScope}
+            onApply={applyTemplate}
+            onHover={setHovered}
+            onReset={resetCurrent}
+            onStrength={setStrength}
+            onSaveNew={saveNewTemplate}
+            onPatch={patchSettings}
+          />
+        )}
+        {announced && (
+          <div key={announced.n} className="look-name" aria-hidden onAnimationEnd={() => setAnnounced(null)}>
+            {announced.name}
+          </div>
         )}
       </main>
 
-      <aside className="right">
-        {active && <Histogram data={histogram} />}
-        <div className="edit-head">
-          <div className="edit-head-row">
-            <div className="edit-title">
-              <span className="muted small">{active ? `Editing this ${active.kind === 'video' ? 'video' : 'photo'}` : 'Building a look'}</span>
-              <strong>
-                {current.templateName ?? 'No template'}
-                {current.edited && current.templateName ? <span className="edited"> · edited</span> : null}
-              </strong>
+      {mode === 'pro' && (
+        <aside className="right" inert={boothOpen || onWelcome}>
+          {active && <Histogram data={histogram} />}
+          <div className="edit-head">
+            <div className="edit-head-row">
+              <div className="edit-title">
+                <span className="muted small">{active ? `Editing this ${active.kind === 'video' ? 'video' : 'photo'}` : 'Building a look'}</span>
+                <strong>
+                  {current.templateName ?? 'No look yet'}
+                  {current.edited && current.templateName ? <span className="edited"> · edited</span> : null}
+                </strong>
+              </div>
             </div>
-            <div className="edit-actions">
-              <button className="icon-btn" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (Ctrl+Z)">
-                ↶
-              </button>
-              <button className="icon-btn" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
-                ↷
-              </button>
-            </div>
-          </div>
-          {currentTemplate && (
-            <div className="strength">
-              <Slider label="Template strength %" value={current.amount} min={0} max={200} defaultValue={100} onChange={setStrength} />
-            </div>
-          )}
-          <div className="edit-head-row buttons">
-            <button className="btn btn-small btn-ghost" onClick={copySettings} title="Copy settings (Ctrl+C)">
-              Copy
-            </button>
-            <button className="btn btn-small btn-ghost" onClick={pasteSettings} disabled={!clipboard.current} title="Paste settings (Ctrl+V)">
-              Paste
-            </button>
-            {photos.length > 1 && (
-              <button className="btn btn-small" onClick={syncToAll} title="Copy these exact settings to every item">
-                Apply to all {photos.length}
-              </button>
+            {currentTemplate && (
+              <div className="strength">
+                <Slider label="Strength" value={current.amount} min={0} max={200} defaultValue={100} onChange={setStrength} />
+              </div>
             )}
-            <button className="btn btn-small btn-ghost" onClick={resetCurrent}>
-              Reset
-            </button>
+            <div className="edit-head-row buttons">
+              <button className="btn btn-small btn-ghost" onClick={copySettings} title="Copy settings (Ctrl+C)">
+                Copy
+              </button>
+              <button className="btn btn-small btn-ghost" onClick={pasteSettings} disabled={!clipboard.current} title="Paste settings (Ctrl+V)">
+                Paste
+              </button>
+              {photos.length > 1 && (
+                <button className="btn btn-small" onClick={syncToAll} title="Copy these exact settings to every item">
+                  Apply to all {photos.length}
+                </button>
+              )}
+              <button className="btn btn-small btn-ghost" onClick={resetCurrent}>
+                Reset
+              </button>
+            </div>
           </div>
-        </div>
-        <EditPanel settings={current.settings} onPatch={patchSettings} onLoadLut={() => lutInput.current?.click()} />
-      </aside>
+          <EditPanel settings={current.settings} onPatch={patchSettings} onLoadLut={() => lutInput.current?.click()} />
+        </aside>
+      )}
 
+      {onWelcome && !boothOpen && (
+        <Welcome sample={sample} looks={WELCOME_LOOKS} onPickFiles={pickFiles} onSample={openSample} onBooth={openBooth} onClose={() => setWelcome(false)} />
+      )}
+
+      {boothOpen && (
+        <Booth
+          looks={boothLooks}
+          sample={sample}
+          onClose={() => setBoothOpen(false)}
+          onMessage={setToast}
+          onEdit={(files, look) => {
+            setBoothOpen(false);
+            void addFiles(files, look ? lookFromTemplate(look) : blankLook());
+          }}
+        />
+      )}
       {importOpen && (
         <ImportDialog
           current={current.settings}

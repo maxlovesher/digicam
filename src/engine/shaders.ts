@@ -15,6 +15,17 @@ out vec4 outColor;
 uniform sampler2D uTex;
 void main() { outColor = texture(uTex, vUv); }`;
 
+/** Keeps only the bright parts of the picture, which are then blurred into the digicam glow. */
+export const BRIGHT_FRAG = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 outColor;
+uniform sampler2D uTex;
+void main() {
+  vec3 c = texture(uTex, vUv).rgb;
+  outColor = vec4(c * smoothstep(0.6, 0.95, max(max(c.r, c.g), c.b)), 1.0);
+}`;
+
 /** One direction of a separable 9-tap Gaussian. */
 export const BLUR_FRAG = /* glsl */ `#version 300 es
 precision highp float;
@@ -37,6 +48,8 @@ void main() {
  * The whole Lightroom-style develop pipeline in one pass. Order roughly follows Lightroom:
  * local contrast (texture/clarity/dehaze) → white balance → exposure → contrast → tone ranges →
  * tone curve → color mixer → vibrance/saturation → color grading → vignette → grain.
+ * The digicam effects sit where a camera would add them: lens and sensor resolution first, flash with
+ * the exposure, then glow, noise and the date stamp on the finished picture.
  * Blurred copies of the source (uBlurS/M/L) are precomputed once per image.
  */
 export const MAIN_FRAG = /* glsl */ `#version 300 es
@@ -75,6 +88,15 @@ uniform float uBalance;
 uniform sampler3D uLut;
 uniform float uLutAmount; // 0 = off
 uniform float uLutSize;
+uniform sampler2D uBloom;
+uniform sampler2D uStamp;
+uniform float uFlash;     // digicam effects, all 0..1
+uniform float uGlow;
+uniform float uFringe;
+uniform float uNoise;
+uniform float uLowres;
+uniform float uStampOn;
+uniform vec4 uStampRect;  // left, top, width, height (uv)
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float CURVE_N = 1024.0;
@@ -153,9 +175,35 @@ float vnoise(vec2 p) {
              mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+// The source at a mip level; below 0 picks the level that fits the output, as usual.
+vec3 tap(vec2 p, float lod) {
+  return lod < 0.0 ? texture(uSrc, p).rgb : textureLod(uSrc, p, lod).rgb;
+}
+// A cheap lens focuses red and blue at slightly different sizes, so edges near the corners split.
+vec3 tapLens(vec2 p, float lod) {
+  vec3 c = tap(p, lod);
+  if (uFringe > 0.0) {
+    vec2 off = (p - 0.5) * uFringe * 0.011;
+    c.r = tap(p - off, lod).r;
+    c.b = tap(p + off, lod).b;
+  }
+  return c;
+}
+vec3 readSource(vec2 uv) {
+  if (uLowres <= 0.0) return tapLens(uv, -1.0);
+  // Pretend the sensor only had this many pixels across, whatever size is being drawn.
+  float sensor = 2400.0 * pow(420.0 / 2400.0, uLowres);
+  float lod = max(log2(max(uImageSize.x, uImageSize.y) / sensor), 0.0);
+  vec3 c = tapLens(uv, lod);
+  // Those cameras sharpened hard to hide it, and JPEG stored color at a fraction of the detail.
+  c += (c - tap(uv, lod + 1.3)) * uLowres * 0.9;
+  vec3 smeared = tapLens(uv, lod + 1.0 + uLowres);
+  return clamp(luma(c) + mix(c - luma(c), smeared - luma(smeared), min(uLowres * 1.4, 1.0)), 0.0, 1.0);
+}
+
 void main() {
   vec2 uv = vec2(vUv.x, 1.0 - vUv.y); // textures hold the image top row first
-  vec3 src = texture(uSrc, uv).rgb;
+  vec3 src = readSource(uv);
   vec3 bS = texture(uBlurS, uv).rgb;
   vec3 bM = texture(uBlurM, uv).rgb;
   vec3 bL = texture(uBlurL, uv).rgb;
@@ -187,6 +235,14 @@ void main() {
   vec3 wb = vec3(1.0 + 0.5 * uTemp + 0.12 * uTint, 1.0 - 0.4 * uTint, 1.0 - 0.75 * uTemp + 0.12 * uTint);
   wb /= luma(wb);
   lin *= wb * exp2(uExposure);
+  // Built-in flash: lights the middle of the frame, hits bright things hardest, never reaches the background
+  if (uFlash > 0.0) {
+    vec2 fp = (uv - vec2(0.5, 0.47)) * uImageSize / max(uImageSize.x, uImageSize.y);
+    float lit = 1.0 - smoothstep(0.08, 0.62, length(fp));
+    float near = smoothstep(0.05, 0.7, luma(bM));
+    float stops = lit * (0.3 + 0.8 * near) - (1.0 - lit) * (1.3 - 0.6 * near);
+    lin *= exp2(uFlash * stops) * mix(vec3(1.0), vec3(0.97, 1.0, 1.06), uFlash * lit);
+  }
   vec3 g = toGamma(lin);
 
   // --- Contrast: S-curve around mid grey
@@ -247,6 +303,9 @@ void main() {
     g = mix(g, texture(uLut, lc).rgb, uLutAmount);
   }
 
+  // --- Digicam glow: highlights spill over their edges
+  if (uGlow > 0.0) g = 1.0 - (1.0 - clamp(g, 0.0, 1.0)) * (1.0 - texture(uBloom, uv).rgb * uGlow * 0.75);
+
   // --- Post-crop vignette
   if (uVignette.x != 0.0) {
     vec2 p = uv * 2.0 - 1.0;
@@ -271,6 +330,24 @@ void main() {
     float gn = mix(vnoise(q), vnoise(q * 2.7 + 31.7), uGrain.z * 0.6) - 0.5;
     float Yn = clamp(luma(g), 0.0, 1.0);
     g += gn * uGrain.x * 0.16 * (0.35 + 2.6 * Yn * (1.0 - Yn));
+  }
+
+  // --- Digicam noise: colored specks plus soft blotches, strongest in the dark
+  if (uNoise > 0.0) {
+    vec2 q = uv * uImageSize / max(uImageSize.x, uImageSize.y) * 1100.0;
+    vec3 fine = vec3(vnoise(q), vnoise(q + 47.3), vnoise(q + 91.7)) - 0.5;
+    vec3 blotch = vec3(vnoise(q * 0.21 + 7.0), vnoise(q * 0.21 + 61.0), vnoise(q * 0.21 + 113.0)) - 0.5;
+    vec3 n = mix(vec3(luma(fine)), fine, 0.6) + (blotch - luma(blotch)) * 0.45;
+    g += n * uNoise * 0.34 * mix(1.0, 0.3, clamp(luma(g), 0.0, 1.0));
+  }
+
+  // --- Date stamp: solid characters with a soft halo
+  if (uStampOn > 0.0) {
+    vec2 sp = (uv - uStampRect.xy) / uStampRect.zw;
+    vec2 inside = step(vec2(0.0), sp) * step(sp, vec2(1.0));
+    vec2 mask = texture(uStamp, clamp(sp, 0.0, 1.0)).rg * inside.x * inside.y * uStampOn;
+    g = 1.0 - (1.0 - clamp(g, 0.0, 1.0)) * (1.0 - vec3(1.0, 0.28, 0.04) * mask.g * 0.55);
+    g = mix(g, vec3(1.0, 0.56, 0.16), mask.r * 0.95);
   }
 
   outColor = vec4(clamp(g, 0.0, 1.0), 1.0);

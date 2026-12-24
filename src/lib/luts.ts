@@ -1,3 +1,5 @@
+import { readStored } from './stored';
+
 /**
  * 3D LUTs (.cube). Stored as 8-bit RGB, red varying fastest (the .cube order), max 33³ so a
  * few dozen fit in localStorage. Ids are content hashes, so the same LUT imported twice — or
@@ -16,7 +18,7 @@ export interface LutFile {
   data: string; // base64
 }
 
-const KEY = 'fiilter.luts.v1';
+const KEY = 'digicam.luts.v1';
 export const MAX_LUT_SIZE = 33;
 
 const registry = new Map<string, Lut>();
@@ -63,7 +65,8 @@ function load() {
   if (loaded) return;
   loaded = true;
   try {
-    const raw = storage()?.getItem(KEY);
+    const s = storage();
+    const raw = s && readStored(s, KEY);
     if (raw) importLutFiles(JSON.parse(raw), false);
   } catch {
     // corrupt storage — start empty
@@ -248,7 +251,7 @@ export function parseCube(text: string): ParsedCube {
 export function writeCube(title: string, size: number, rgb: Uint8Array): string {
   const lines = [
     `TITLE "${title.replace(/"/g, "'")}"`,
-    '# Made with fiilter - color only (grain, clarity, texture, dehaze and vignette cannot live in a LUT)',
+    '# Made with DiGICam - color only (grain, clarity, texture, dehaze and vignette cannot live in a LUT)',
     `LUT_3D_SIZE ${size}`,
     'DOMAIN_MIN 0.0 0.0 0.0',
     'DOMAIN_MAX 1.0 1.0 1.0',

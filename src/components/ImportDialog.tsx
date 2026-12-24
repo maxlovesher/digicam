@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { parseRecipe } from '../lib/recipe';
 import { defaultSettings, mergeSettings } from '../lib/defaults';
 import type { Settings } from '../lib/types';
+import { Icon } from './Icon';
 
 interface Props {
   current: Settings;
@@ -38,7 +39,7 @@ export function ImportDialog({ current, onClose, onRecipe, onFiles }: Props) {
         <header className="modal-head">
           <h2 id="import-title">Import a look</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
-            ✕
+            <Icon name="close" />
           </button>
         </header>
 
@@ -54,7 +55,7 @@ export function ImportDialog({ current, onClose, onRecipe, onFiles }: Props) {
         {tab === 'recipe' ? (
           <div className="modal-body">
             <p className="muted">
-              Write the numbers from the reel however you like — the sliders fill in as you type.{' '}
+              Paste or type the numbers from a video or post, in any order.{' '}
               <button className="link-btn" onClick={() => setText(EXAMPLE)}>
                 Show an example
               </button>
@@ -84,19 +85,19 @@ export function ImportDialog({ current, onClose, onRecipe, onFiles }: Props) {
               Build on top of my current edit (otherwise start from zero)
             </label>
             <div className="modal-actions">
-              <input className="grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Template name (to save it)" maxLength={80} />
+              <input className="grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (to save it)" maxLength={80} />
               <button className="btn" disabled={!parsed.found.length} onClick={() => onRecipe(build(), name.trim() || 'Pasted recipe', false)}>
                 Just apply
               </button>
               <button className="btn btn-accent" disabled={!parsed.found.length || !name.trim()} onClick={() => onRecipe(build(), name.trim(), true)}>
-                Save as template
+                Save look
               </button>
             </div>
           </div>
         ) : (
           <div className="modal-body">
             <p className="muted">
-              Lightroom / Camera Raw presets (<code>.xmp</code>) and fiilter template files (<code>.json</code>) become templates;
+              Lightroom / Camera Raw presets (<code>.xmp</code>) and DiGICam look files (<code>.json</code>) are added to your looks;
               LUTs (<code>.cube</code>) are added to the LUT list. You can also just drop them on the window.
             </p>
             <label className="file-drop">

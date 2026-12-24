@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Icon } from './Icon';
 
 interface SectionProps {
   title: string;
@@ -14,9 +15,7 @@ export function Section({ title, changed, onReset, defaultOpen = true, children 
     <section className={`section${open ? ' is-open' : ''}`}>
       <header className="section-head">
         <button className="section-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-          <span className="chev" aria-hidden>
-            ▸
-          </span>
+          <Icon name="chevron" />
           {title}
           {changed && <span className="dot" title="Adjusted" />}
         </button>

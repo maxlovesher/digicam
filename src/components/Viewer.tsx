@@ -3,6 +3,7 @@ import { Renderer } from '../engine/renderer';
 import { decodeImage, formatTime } from '../lib/files';
 import { usesCharacters } from '../lib/keys';
 import type { Photo, Settings } from '../lib/types';
+import { Icon } from './Icon';
 import { computeHistogram, type HistogramData } from './Histogram';
 
 const PREVIEW_EDGE = 2048;
@@ -53,11 +54,13 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
   const workRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
   const settingsRef = useRef(settings);
+  const takenRef = useRef<number | null>(null);
   const histRef = useRef(onHistogram);
   const histTimer = useRef(0);
   const imgRef = useRef<{ id: string; w: number; h: number } | null>(null);
   const trimRef = useRef<{ start: number; end: number } | null>(null);
   settingsRef.current = settings;
+  takenRef.current = photo?.takenAt ?? null;
   histRef.current = onHistogram;
   trimRef.current = photo?.kind === 'video' ? (photo.trim ?? null) : null;
 
@@ -121,6 +124,7 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
   const renderNow = () => {
     const r = rendererRef.current;
     if (!r || !imgRef.current) return;
+    r.stampDate = takenRef.current;
     r.render(settingsRef.current);
     scheduleHistogram();
   };
@@ -353,7 +357,7 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
           {previewName && !showBefore && <span className="frame-preview-tag">Preview · {previewName}</span>}
           {isVideo && !playing && img && !compare && (
             <span className="frame-play" aria-hidden>
-              ▶
+              <Icon name="play" />
             </span>
           )}
         </div>
@@ -362,17 +366,11 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
 
         {!photo && !error && (
           <div className="empty">
-            <div className="empty-art" aria-hidden>
-              <span />
-              <span />
-              <span />
-            </div>
-            <h1>Grade once. Reuse forever.</h1>
-            <p>Drop photos or videos anywhere, pick or build a template, and everything gets the look.</p>
+            <h1>No photos yet</h1>
+            <p>Set up a look now, then drop photos or videos anywhere and they all get it.</p>
             <button className="btn btn-accent btn-lg" onClick={onPickFiles}>
               Add photos & videos
             </button>
-            <p className="muted small">JPG, PNG, WebP, AVIF, MP4, MOV, WebM · nothing leaves your computer</p>
           </div>
         )}
         {error && <div className="viewer-error">{error}</div>}
@@ -384,7 +382,7 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
           {isVideo && (
             <div className="player">
               <button className="icon-btn play-btn" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'} title="Play / pause (space)">
-                {playing ? '❚❚' : '▶'}
+                <Icon name={playing ? 'pause' : 'play'} />
               </button>
               <input
                 type="range"
@@ -405,7 +403,7 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
                 {formatTime(time)} / {formatTime(duration)}
               </span>
               <button className="icon-btn" onClick={() => setMuted(!muted)} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
-                {muted ? '🔇' : '🔊'}
+                <Icon name={muted ? 'mute' : 'sound'} />
               </button>
               <span className="trim">
                 <button className="btn btn-small btn-ghost" onClick={() => setTrimPoint('start')} title="Export starts at the playhead">
@@ -416,9 +414,9 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
                 </button>
                 {trim && (
                   <span className="trim-tag" title="Only this part is exported">
-                    ✂ {formatTime(trim.start)}–{formatTime(trim.end)}
+                    {formatTime(trim.start)}–{formatTime(trim.end)}
                     <button className="icon-btn" aria-label="Clear trim" onClick={() => onTrim(null)}>
-                      ✕
+                      <Icon name="close" />
                     </button>
                   </span>
                 )}

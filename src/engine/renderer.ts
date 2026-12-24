@@ -1,7 +1,9 @@
 import { buildCurveLut, CURVE_LUT_SIZE } from '../lib/curve';
 import { getLut, type Lut } from '../lib/luts';
 import { GRADE_ZONES, HSL_COLORS, type Settings } from '../lib/types';
-import { BLUR_FRAG, COPY_FRAG, MAIN_FRAG, VERT } from './shaders';
+import { stampText } from '../lib/stamp';
+import { BLUR_FRAG, BRIGHT_FRAG, COPY_FRAG, MAIN_FRAG, VERT } from './shaders';
+import { drawStamp, STAMP_SCALE } from './stamp';
 
 export type ImageSource = ImageBitmap | HTMLCanvasElement | OffscreenCanvas;
 
@@ -25,6 +27,12 @@ const BLUR_LEVELS: [number, number][] = [
   [160, 2],
   [40, 2],
 ];
+
+/** Long edge (px) of the digicam glow, and how far apart each blur pass samples to spread it wide. */
+const BLOOM_EDGE = 512;
+const BLOOM_STEPS = [1, 2, 4];
+
+const unit = (v: number) => Math.min(1, Math.max(0, v / 100));
 
 class Program {
   readonly prog: WebGLProgram;
@@ -60,12 +68,20 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
 export class Renderer {
   readonly canvas: HTMLCanvasElement;
   readonly maxSize: number;
+  /** When the loaded picture was taken; the date stamp shows it. */
+  stampDate: number | null = null;
   private gl: WebGL2RenderingContext;
   private main: Program;
   private blur: Program;
   private copy: Program;
+  private bright: Program;
   private src: WebGLTexture | null = null;
   private blurs: BlurLevel[] = [];
+  private bloom: BlurLevel | null = null;
+  private bloomReady = false;
+  private stampTex: WebGLTexture;
+  private stampKey = '';
+  private stampAspect = 1;
   private curveTex: WebGLTexture;
   private curveKey = '';
   private lutTex: WebGLTexture;
@@ -82,7 +98,9 @@ export class Renderer {
     this.main = new Program(gl, VERT, MAIN_FRAG);
     this.blur = new Program(gl, VERT, BLUR_FRAG);
     this.copy = new Program(gl, VERT, COPY_FRAG);
+    this.bright = new Program(gl, VERT, BRIGHT_FRAG);
     this.curveTex = this.createTexture(false);
+    this.stampTex = this.createTexture(true);
     this.lutTex = gl.createTexture()!;
     // 2³ identity so the sampler always has something valid bound
     this.uploadLut(2, new Uint8Array([0, 0, 0, 255, 0, 0, 0, 255, 0, 255, 255, 0, 0, 0, 255, 255, 0, 255, 0, 255, 255, 255, 255, 255]));
@@ -104,6 +122,7 @@ export class Renderer {
     const reuse = this.src !== null && w === this.imgW && h === this.imgH;
     this.imgW = w;
     this.imgH = h;
+    this.bloomReady = false;
 
     if (reuse) {
       gl.activeTexture(gl.TEXTURE0);
@@ -117,13 +136,9 @@ export class Renderer {
         this.deleteTarget(level.a);
         this.deleteTarget(level.b);
       }
+      this.dropBloom();
       // Blur sizes are relative to the image, so the look is the same at preview and export size.
-      this.blurs = BLUR_LEVELS.map(([edge, passes]) => {
-        const scale = Math.min(1, edge / Math.max(w, h));
-        const bw = Math.max(1, Math.round(w * scale));
-        const bh = Math.max(1, Math.round(h * scale));
-        return { a: this.createTarget(bw, bh), b: this.createTarget(bw, bh), passes };
-      });
+      this.blurs = BLUR_LEVELS.map(([edge, passes]) => this.createLevel(edge, passes));
     }
     // createTarget() rebinds TEXTURE0, so bind the source again before building its mipmaps —
     // without them the (mipmapped) source texture is incomplete and samples as black.
@@ -143,19 +158,30 @@ export class Renderer {
     this.updateCurve(s);
     const lut = s.lut.id && s.lut.amount > 0 ? getLut(s.lut.id) : undefined;
     this.updateLut(lut);
+    const d = s.digicam;
+    if (d.glow > 0) this.updateBloom();
+    if (d.stamp > 0) this.updateStamp(stampText(d, this.stampDate));
 
     const p = this.main;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.useProgram(p.prog);
 
-    const textures = [this.src, this.blurs[0].a.tex, this.blurs[1].a.tex, this.blurs[2].a.tex, this.curveTex];
-    const names = ['uSrc', 'uBlurS', 'uBlurM', 'uBlurL', 'uCurve'];
-    textures.forEach((tex, i) => {
+    // Unit 5 is the LUT. With no glow yet, any valid texture will do for uBloom: it isn't read.
+    const textures: [string, number, WebGLTexture][] = [
+      ['uSrc', 0, this.src],
+      ['uBlurS', 1, this.blurs[0].a.tex],
+      ['uBlurM', 2, this.blurs[1].a.tex],
+      ['uBlurL', 3, this.blurs[2].a.tex],
+      ['uCurve', 4, this.curveTex],
+      ['uBloom', 6, (this.bloom ?? this.blurs[0]).a.tex],
+      ['uStamp', 7, this.stampTex],
+    ];
+    for (const [name, i, tex] of textures) {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.uniform1i(p.loc(names[i]), i);
-    });
+      gl.uniform1i(p.loc(name), i);
+    }
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_3D, this.lutTex);
     gl.uniform1i(p.loc('uLut'), 5);
@@ -183,6 +209,13 @@ export class Renderer {
     const gr = s.grain;
     gl.uniform3f(p.loc('uGrain'), gr.amount / 100, gr.size / 100, gr.roughness / 100);
     gl.uniform2f(p.loc('uImageSize'), this.imgW, this.imgH);
+    f('uFlash', unit(d.flash));
+    f('uGlow', unit(d.glow));
+    f('uFringe', unit(d.fringe));
+    f('uNoise', unit(d.noise));
+    f('uLowres', unit(d.lowres));
+    f('uStampOn', unit(d.stamp));
+    gl.uniform4f(p.loc('uStampRect'), ...this.stampRect());
 
     const hsl = new Float32Array(24);
     let hslOn = false;
@@ -231,7 +264,9 @@ export class Renderer {
       this.deleteTarget(level.a);
       this.deleteTarget(level.b);
     }
+    this.dropBloom();
     gl.deleteTexture(this.curveTex);
+    gl.deleteTexture(this.stampTex);
     gl.deleteTexture(this.lutTex);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
@@ -244,6 +279,53 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.curveTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, CURVE_LUT_SIZE, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildCurveLut(s.curve));
+  }
+
+  /** Builds the glow the first time a look needs it for this picture, so other looks don't pay for it. */
+  private updateBloom() {
+    if (this.bloomReady) return;
+    this.bloomReady = true;
+    this.bloom ??= this.createLevel(BLOOM_EDGE, 1);
+    const { a, b } = this.bloom;
+    this.pass(a, this.bright, this.src!);
+    for (const step of BLOOM_STEPS) {
+      this.pass(b, this.blur, a.tex, [step / a.w, 0]);
+      this.pass(a, this.blur, b.tex, [0, step / a.h]);
+    }
+  }
+
+  private dropBloom() {
+    if (this.bloom) {
+      this.deleteTarget(this.bloom.a);
+      this.deleteTarget(this.bloom.b);
+    }
+    this.bloom = null;
+    this.bloomReady = false;
+  }
+
+  private updateStamp(text: string) {
+    if (text === this.stampKey) return;
+    this.stampKey = text;
+    const gl = this.gl;
+    const mask = drawStamp(text);
+    this.stampAspect = mask.width / mask.height;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.stampTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, mask);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  /** Bottom right corner, sized by the picture's short side so preview and export match. */
+  private stampRect(): [number, number, number, number] {
+    const { imgW, imgH } = this;
+    const short = Math.min(imgW, imgH);
+    let h = short * 0.042 * STAMP_SCALE;
+    let w = h * this.stampAspect;
+    const fit = Math.min(1, (imgW * 0.92) / w); // long texts shrink to fit
+    w *= fit;
+    h *= fit;
+    const margin = short * 0.04;
+    return [(imgW - margin - w) / imgW, (imgH - margin - h) / imgH, w / imgW, h / imgH];
   }
 
   /** Uploads the LUT only when it changes; when off, the old texture just sits unused. */
@@ -279,6 +361,14 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
+  }
+
+  /** Two scratch targets whose long edge is at most `edge`. */
+  private createLevel(edge: number, passes: number): BlurLevel {
+    const scale = Math.min(1, edge / Math.max(this.imgW, this.imgH));
+    const w = Math.max(1, Math.round(this.imgW * scale));
+    const h = Math.max(1, Math.round(this.imgH * scale));
+    return { a: this.createTarget(w, h), b: this.createTarget(w, h), passes };
   }
 
   private createTarget(w: number, h: number): Target {

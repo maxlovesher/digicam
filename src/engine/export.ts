@@ -59,6 +59,7 @@ export async function exportItems(items: Photo[], fmt: ExportFormat, run: Export
       if (signal.aborted) throw new ExportCanceled();
       const p = items[i];
       onProgress(i, items.length, p.name);
+      renderer.stampDate = p.takenAt;
 
       let blob: Blob;
       if (p.kind === 'video') {
@@ -94,7 +95,7 @@ export async function exportItems(items: Photo[], fmt: ExportFormat, run: Export
     if (zip) {
       zip.end();
       if (zipError) throw zipError;
-      downloadBlob(new Blob(chunks, { type: 'application/zip' }), `fiilter-${items.length}-files.zip`);
+      downloadBlob(new Blob(chunks, { type: 'application/zip' }), `digicam-${items.length}-files.zip`);
     } else if (single) {
       downloadBlob(single.blob, single.name);
     }

@@ -1,8 +1,9 @@
 import { defaultSettings, mergeSettings } from './defaults';
 import { exportLutFiles, importLutFiles } from './luts';
+import { readStored } from './stored';
 import type { Template } from './types';
 
-const KEY = 'fiilter.templates.v1';
+const KEY = 'digicam.templates.v1';
 
 export const newId = () => crypto.randomUUID();
 
@@ -32,7 +33,7 @@ export function parseTemplateList(data: unknown, freshIds = true): Template[] {
 
 export function loadUserTemplates(): Template[] {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = readStored(localStorage, KEY);
     return raw ? parseTemplateList(JSON.parse(raw), false) : [];
   } catch {
     return [];
@@ -52,7 +53,7 @@ export function templatesToJson(templates: Template[]): string {
   const lutIds = new Set(templates.map((t) => t.settings.lut.id).filter((id): id is string => !!id));
   return JSON.stringify(
     {
-      app: 'fiilter',
+      app: 'digicam',
       version: 1,
       templates: templates.map(({ name, settings }) => ({ name, settings })),
       luts: exportLutFiles(lutIds),
@@ -67,4 +68,26 @@ export function templatesFromJson(text: string): Template[] {
   const data = JSON.parse(text) as { luts?: unknown };
   if (data && typeof data === 'object' && 'luts' in data) importLutFiles(data.luts);
   return parseTemplateList(data);
+}
+
+export type Mode = 'simple' | 'pro';
+const MODE_KEY = 'digicam.mode.v1';
+
+/** The editor last used. A first visit starts with Simple, which needs no explaining. */
+export function loadMode(): Mode {
+  try {
+    const saved = readStored(localStorage, MODE_KEY);
+    if (saved === 'simple' || saved === 'pro') return saved;
+  } catch {
+    // storage blocked: use the default
+  }
+  return 'simple';
+}
+
+export function saveMode(mode: Mode): void {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // storage blocked: the choice lasts until the tab closes
+  }
 }

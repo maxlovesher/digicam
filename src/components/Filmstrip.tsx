@@ -2,16 +2,17 @@ import { memo, useEffect, useRef } from 'react';
 import { drawThumb } from '../engine/thumbs';
 import { formatTime } from '../lib/files';
 import type { Photo } from '../lib/types';
+import { Icon } from './Icon';
 
 const Thumb = memo(function Thumb({ photo }: { photo: Photo }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!photo.thumb) return;
     const id = setTimeout(() => {
-      if (ref.current && photo.thumb) drawThumb(ref.current, photo.thumb, photo.settings);
+      if (ref.current && photo.thumb) drawThumb(ref.current, photo.thumb, photo.settings, photo.takenAt);
     }, 80);
     return () => clearTimeout(id);
-  }, [photo.thumb, photo.settings]);
+  }, [photo.thumb, photo.settings, photo.takenAt]);
   return photo.thumb ? <canvas ref={ref} className="thumb-img" /> : <div className="thumb-img thumb-loading" />;
 });
 
@@ -24,10 +25,6 @@ interface Props {
 }
 
 export function Filmstrip({ photos, activeId, onSelect, onRemove, onAdd }: Props) {
-  const videos = photos.filter((p) => p.kind === 'video').length;
-  const images = photos.length - videos;
-  const counts = [images && `${images} photo${images === 1 ? '' : 's'}`, videos && `${videos} video${videos === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
-
   return (
     <div className="filmstrip">
       <div className="filmstrip-scroll">
@@ -49,15 +46,14 @@ export function Filmstrip({ photos, activeId, onSelect, onRemove, onAdd }: Props
               )}
             </button>
             <button className="thumb-remove" aria-label={`Remove ${p.name}`} onClick={() => onRemove(p.id)}>
-              ✕
+              <Icon name="close" />
             </button>
           </div>
         ))}
         <button className="thumb thumb-add" onClick={onAdd} aria-label="Add photos or videos">
-          +
+          <Icon name="add" />
         </button>
       </div>
-      <div className="filmstrip-count muted">{counts} · ← → to switch</div>
     </div>
   );
 }

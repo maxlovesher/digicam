@@ -39,6 +39,20 @@ export interface Settings {
   dehaze: number;
   vignette: { amount: number; midpoint: number; roundness: number; feather: number };
   grain: { amount: number; size: number; roughness: number };
+  /** Early-2000s compact camera. Not a Lightroom panel, so recipes and .xmp presets never set it. */
+  digicam: {
+    flash: number; // 0..100, like the rest up to `stamp`
+    glow: number;
+    fringe: number;
+    noise: number;
+    lowres: number;
+    /** How strongly the date is burned in; 0 = no date. */
+    stamp: number;
+    /** An id from STAMP_FORMATS; null = the first one. */
+    stampFormat: string | null;
+    /** Own words instead of the date. */
+    stampText: string | null;
+  };
   curve: Record<CurveChannel, CurvePoint[]>;
   hsl: Record<HslColor, HslAdjust>;
   grading: Record<GradeZoneName, GradeZone> & { blending: number; balance: number };
@@ -74,6 +88,8 @@ export interface Photo extends Look {
   thumb: ImageBitmap | null;
   /** Seconds, for videos. */
   duration?: number;
+  /** When it was taken (ms since 1970), for the date stamp. */
+  takenAt: number;
   /** Optional in/out points (seconds) for video export. */
   trim?: { start: number; end: number } | null;
 }

@@ -6,7 +6,7 @@ import { Renderer } from './renderer';
 /**
  * Bakes the color part of a look into a .cube LUT by rendering an identity "LUT image"
  * (every RGB combination on a grid) through the engine. Spatial effects — texture, clarity,
- * dehaze, vignette, grain — can't be expressed as a LUT, so they're switched off.
+ * dehaze, vignette, grain, digicam — can't be expressed as a LUT, so they're switched off.
  */
 export function bakeCube(settings: Settings, title: string, size = 33): string {
   const w = size * size;
@@ -30,7 +30,14 @@ export function bakeCube(settings: Settings, title: string, size = 33): string {
   }
   ctx.putImageData(img, 0, 0);
 
-  const colorOnly = mergeSettings(settings, { texture: 0, clarity: 0, dehaze: 0, vignette: { amount: 0 }, grain: { amount: 0 } });
+  const colorOnly = mergeSettings(settings, {
+    texture: 0,
+    clarity: 0,
+    dehaze: 0,
+    vignette: { amount: 0 },
+    grain: { amount: 0 },
+    digicam: { flash: 0, glow: 0, fringe: 0, noise: 0, lowres: 0, stamp: 0 },
+  });
   const renderer = new Renderer();
   try {
     renderer.setImage(src);

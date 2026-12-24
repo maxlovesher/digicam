@@ -35,28 +35,9 @@ export function Slider({ label, value, min, max, step = 1, defaultValue = 0, onC
 
   return (
     <div className={`slider${value !== defaultValue ? ' is-changed' : ''}`}>
-      <div className="slider-head">
-        <span className="slider-label" onDoubleClick={() => onChange(defaultValue)} title="Double-click to reset">
-          {label}
-        </span>
-        {editing ? (
-          <input
-            className="slider-input"
-            autoFocus
-            defaultValue={String(value)}
-            onFocus={(e) => e.currentTarget.select()}
-            onBlur={(e) => commit(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') commit(e.currentTarget.value);
-              if (e.key === 'Escape') setEditing(false);
-            }}
-          />
-        ) : (
-          <button className="slider-value" onClick={() => setEditing(true)} title="Click to type a value">
-            {text}
-          </button>
-        )}
-      </div>
+      <span className="slider-label" onDoubleClick={() => onChange(defaultValue)} title="Double-click to reset">
+        {label}
+      </span>
       <input
         type="range"
         className="range"
@@ -69,6 +50,24 @@ export function Slider({ label, value, min, max, step = 1, defaultValue = 0, onC
         onChange={(e) => onChange(parseFloat(e.target.value))}
         onDoubleClick={() => onChange(defaultValue)}
       />
+      {editing ? (
+        <input
+          className="slider-input"
+          autoFocus
+          aria-label={`${label} value`}
+          defaultValue={String(value)}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={(e) => commit(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit(e.currentTarget.value);
+            if (e.key === 'Escape') setEditing(false);
+          }}
+        />
+      ) : (
+        <button className="slider-value" onClick={() => setEditing(true)} title="Click to type a value">
+          {text}
+        </button>
+      )}
     </div>
   );
 }
