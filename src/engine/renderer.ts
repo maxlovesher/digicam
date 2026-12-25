@@ -70,6 +70,10 @@ export class Renderer {
   readonly maxSize: number;
   /** When the loaded picture was taken; the date stamp shows it. */
   stampDate: number | null = null;
+  /** Shows the picture as in a mirror. The date stamp stays readable. */
+  mirror = false;
+  /** Change it every frame to make the noise move; pictures and exports keep [0, 0]. */
+  seed: [number, number] = [0, 0];
   private gl: WebGL2RenderingContext;
   private main: Program;
   private blur: Program;
@@ -216,6 +220,8 @@ export class Renderer {
     f('uLowres', unit(d.lowres));
     f('uStampOn', unit(d.stamp));
     gl.uniform4f(p.loc('uStampRect'), ...this.stampRect());
+    gl.uniform1i(p.loc('uMirror'), this.mirror ? 1 : 0);
+    gl.uniform2f(p.loc('uSeed'), ...this.seed);
 
     const hsl = new Float32Array(24);
     let hslOn = false;

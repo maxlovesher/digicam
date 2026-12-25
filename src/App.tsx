@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Booth } from './components/Booth';
+import { Camera } from './components/Camera';
 import { EditPanel } from './components/EditPanel';
 import { ExportMenu, type ExportOptions } from './components/ExportMenu';
 import { Filmstrip } from './components/Filmstrip';
@@ -13,6 +14,7 @@ import { forgetPreview, Viewer } from './components/Viewer';
 import { Welcome } from './components/Welcome';
 import { bakeCube } from './engine/bake';
 import { ExportCanceled, exportItems } from './engine/export';
+import type { Shot } from './lib/camera';
 import { BUILTIN_TEMPLATES, DIGICAM_TEMPLATES, defaultSettings, mergeSettings, scaleSettings, type DeepPartial } from './lib/defaults';
 import { takenDate } from './lib/exif';
 import { FEATURED_TEMPLATES } from './lib/featured';
@@ -69,6 +71,8 @@ export default function App() {
   const [dragOver, setDragOver] = useState(false);
   const [mode, setMode] = useState<Mode>(loadMode);
   const [boothOpen, setBoothOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [shots, setShots] = useState<Shot[]>([]);
   const [welcome, setWelcome] = useState(true);
   const [sample, setSample] = useState<ImageBitmap | null>(null);
   // The name of a look just applied, shown over the photo for a moment. `n` restarts the animation.
@@ -106,7 +110,7 @@ export default function App() {
   }, [photos, activeId]);
 
   // Photos live only in this tab — warn before a reload/close throws the work away.
-  const hasWork = photos.length > 0;
+  const hasWork = photos.length > 0 || shots.some((s) => !s.saved);
   useEffect(() => {
     if (!hasWork) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -475,10 +479,18 @@ export default function App() {
       .then((f) => addFiles([f]))
       .catch((e) => setToast(errorText(e)));
   const onWelcome = welcome && !photos.length;
+  /** A clip playing behind the camera or the booth would be heard. */
+  const pauseClip = () => document.querySelector<HTMLVideoElement>('.video-src')?.pause();
   const openBooth = () => {
-    document.querySelector<HTMLVideoElement>('.video-src')?.pause(); // a clip playing behind the booth would be heard
+    pauseClip();
     setBoothOpen(true);
   };
+  const openCamera = () => {
+    pauseClip();
+    setCameraOpen(true);
+  };
+  const covered = boothOpen || cameraOpen;
+  const digicams = useMemo(() => [...DIGICAM_TEMPLATES, ...userTemplates], [userTemplates]);
   const boothLooks = useMemo(() => [...DIGICAM_TEMPLATES, ...userTemplates, ...FEATURED_TEMPLATES, ...BUILTIN_TEMPLATES], [userTemplates]);
   const previewBitmap = active?.thumb ?? sample;
   const viewerSettings = hovered ? hovered.settings : current.settings;
@@ -500,11 +512,8 @@ export default function App() {
         addFiles([...e.dataTransfer.files]);
       }}
     >
-      <header className={`topbar${onWelcome ? ' is-plain' : ''}`} inert={boothOpen}>
+      <header className={`topbar${onWelcome ? ' is-plain' : ''}`} inert={covered}>
         <div className="brand">
-          <span className="logo" aria-hidden>
-            <Icon name="camera" />
-          </span>
           <span className="wordmark">DiGICam</span>
         </div>
         {!onWelcome && (
@@ -530,6 +539,10 @@ export default function App() {
               </button>
               <button className="icon-btn" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
                 <Icon name="redo" />
+              </button>
+              <button className="btn" onClick={openCamera} title="Camera">
+                <Icon name="shutter" />
+                <span className="btn-text">Camera</span>
               </button>
               <button className="btn" onClick={openBooth} title="Photo booth">
                 <Icon name="booth" />
@@ -574,7 +587,7 @@ export default function App() {
       </header>
 
       {mode === 'pro' && (
-        <aside className="left" inert={boothOpen || onWelcome}>
+        <aside className="left" inert={covered || onWelcome}>
           <TemplateList
             featured={FEATURED_TEMPLATES}
             digicam={DIGICAM_TEMPLATES}
@@ -599,7 +612,7 @@ export default function App() {
         </aside>
       )}
 
-      <main className="center" inert={boothOpen || onWelcome}>
+      <main className="center" inert={covered || onWelcome}>
         <Viewer
           photo={active}
           settings={viewerSettings}
@@ -641,7 +654,7 @@ export default function App() {
       </main>
 
       {mode === 'pro' && (
-        <aside className="right" inert={boothOpen || onWelcome}>
+        <aside className="right" inert={covered || onWelcome}>
           {active && <Histogram data={histogram} />}
           <div className="edit-head">
             <div className="edit-head-row">
@@ -679,8 +692,8 @@ export default function App() {
         </aside>
       )}
 
-      {onWelcome && !boothOpen && (
-        <Welcome sample={sample} looks={WELCOME_LOOKS} onPickFiles={pickFiles} onSample={openSample} onBooth={openBooth} onClose={() => setWelcome(false)} />
+      {onWelcome && !covered && (
+        <Welcome sample={sample} looks={WELCOME_LOOKS} onPickFiles={pickFiles} onSample={openSample} onCamera={openCamera} onBooth={openBooth} onClose={() => setWelcome(false)} />
       )}
 
       {boothOpen && (
@@ -692,6 +705,27 @@ export default function App() {
           onEdit={(files, look) => {
             setBoothOpen(false);
             void addFiles(files, look ? lookFromTemplate(look) : blankLook());
+          }}
+        />
+      )}
+      {cameraOpen && (
+        <Camera
+          digicams={digicams}
+          sample={sample}
+          shots={shots}
+          onShot={(shot) => setShots((ss) => [shot, ...ss])}
+          onSaved={(ids) => setShots((ss) => ss.map((s) => (ids.includes(s.id) ? { ...s, saved: true } : s)))}
+          onDelete={(id) => {
+            const gone = shots.find((s) => s.id === id);
+            if (gone) URL.revokeObjectURL(gone.url);
+            setShots((ss) => ss.filter((s) => s.id !== id));
+          }}
+          onClose={() => setCameraOpen(false)}
+          onMessage={setToast}
+          onEdit={(shot) => {
+            setCameraOpen(false);
+            // A photo opens without its look burned in, so the look can still be changed.
+            void addFiles([shot.raw ?? shot.file], shot.raw ? lookFromTemplate(shot.look) : blankLook());
           }}
         />
       )}

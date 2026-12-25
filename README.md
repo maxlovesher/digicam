@@ -1,6 +1,6 @@
 # DiGICam
 
-Give photos and videos the look of an old digital camera, take new ones in the photo booth, or build your own looks with
+Give photos and videos the look of an old digital camera, shoot new ones with a live digicam or the photo booth, or build your own looks with
 Lightroom-style controls and apply them to everything.
 
 Everything runs in your browser on the GPU (WebGL2). Photos and videos never leave your computer.
@@ -34,7 +34,9 @@ stay in their own browser.
   Color Grading (shadows / midtones / highlights / global wheels, blending, balance) · Tone Curve (RGB + R/G/B) ·
   Effects (texture, clarity, dehaze, vignette + details, grain + details) · LUT (.cube)
 - **Digicam**: early-2000s compact camera effects — flash, glow, noise, color fringe, low-res and a burned-in date
-  (when the photo was taken, or your own text). Six ready-made digicam looks.
+  (when the photo was taken, or your own text). Eight ready-made digicam looks.
+- **Camera**: pick a digicam and shoot photos or video with it live, on a phone or with a webcam. Front and back camera,
+  flash, timer, zoom, date on or off, and sound for video. Save, share or edit what you took.
 - **Photo booth**: your camera with any look live on it, a countdown, and a strip, grid or single print to save or edit.
   The camera is on only while the booth is taking pictures, and nothing is uploaded.
 - **Simple** or **Advanced**: a strip of looks with one dial at a time, or every panel at once.

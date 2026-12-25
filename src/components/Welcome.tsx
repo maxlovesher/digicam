@@ -10,11 +10,12 @@ interface Props {
   looks: Template[];
   onPickFiles: () => void;
   onSample: () => void;
+  onCamera: () => void;
   onBooth: () => void;
   onClose: () => void;
 }
 
-export function Welcome({ sample, looks, onPickFiles, onSample, onBooth, onClose }: Props) {
+export function Welcome({ sample, looks, onPickFiles, onSample, onCamera, onBooth, onClose }: Props) {
   const [look, setLook] = useState(looks[0]);
   const hero = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -29,18 +30,23 @@ export function Welcome({ sample, looks, onPickFiles, onSample, onBooth, onClose
       <div className="welcome-inner">
         <div className="welcome-text">
           <h1>Make it look like 2004</h1>
-          <p>Give your photos and videos the flash, grain and orange date of an old digital camera. Pick a look and you're done.</p>
+          <p>Pick a digicam and shoot photos or video with it, right here. Or give the ones you already have the same flash, grain and orange date.</p>
           <div className="welcome-actions">
-            <button className="btn btn-accent btn-lg" onClick={onPickFiles}>
+            <button className="btn btn-accent btn-lg" onClick={onCamera}>
+              Open the camera
+            </button>
+            <button className="btn btn-lg" onClick={onPickFiles}>
               Choose photos
             </button>
-            <button className="btn btn-lg" onClick={onBooth}>
-              Open photo booth
+          </div>
+          <div className="welcome-links">
+            <button className="link-btn" onClick={onBooth}>
+              Photo booth
+            </button>
+            <button className="link-btn" onClick={onSample}>
+              Try it on a sample picture
             </button>
           </div>
-          <button className="link-btn" onClick={onSample}>
-            Try it on a sample picture
-          </button>
           <p className="muted small">No account and no upload. Everything stays on your device.</p>
         </div>
         <div className="welcome-art">

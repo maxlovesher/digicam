@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawPrint } from '../engine/booth';
 import { Renderer } from '../engine/renderer';
 import { BOOTH_LAYOUTS, cropToShot, PAPERS, type BoothLayout, type Paper } from '../lib/booth';
+import { cameraProblem } from '../lib/camera';
 import { defaultSettings } from '../lib/defaults';
 import { downloadBlob } from '../lib/files';
 import { formatStamp } from '../lib/stamp';
@@ -22,14 +23,6 @@ interface Props {
 const COUNT_FROM = 3;
 const NEUTRAL = defaultSettings();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function cameraProblem(e: unknown): string {
-  const name = e instanceof Error ? e.name : '';
-  if (name === 'NotAllowedError') return 'The camera is blocked. Allow it for this site in your browser, then try again.';
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No camera found. Connect one, then try again.';
-  if (name === 'NotReadableError') return 'Another app is using the camera. Close it, then try again.';
-  return `Couldn't start the camera${e instanceof Error ? `: ${e.message}` : ''}`;
-}
 
 /** The frame as a picture, turned back from the mirror view so writing reads the right way round. */
 function capture(frame: HTMLCanvasElement, mirrored: boolean): Promise<ImageBitmap> {

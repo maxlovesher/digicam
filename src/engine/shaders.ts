@@ -97,6 +97,8 @@ uniform float uNoise;
 uniform float uLowres;
 uniform float uStampOn;
 uniform vec4 uStampRect;  // left, top, width, height (uv)
+uniform bool uMirror;      // flips the picture but not the date stamp
+uniform vec2 uSeed;        // moves the noise, so it shimmers in live video
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float CURVE_N = 1024.0;
@@ -202,7 +204,8 @@ vec3 readSource(vec2 uv) {
 }
 
 void main() {
-  vec2 uv = vec2(vUv.x, 1.0 - vUv.y); // textures hold the image top row first
+  vec2 at = vec2(vUv.x, 1.0 - vUv.y); // textures hold the image top row first
+  vec2 uv = uMirror ? vec2(1.0 - at.x, at.y) : at;
   vec3 src = readSource(uv);
   vec3 bS = texture(uBlurS, uv).rgb;
   vec3 bM = texture(uBlurM, uv).rgb;
@@ -304,7 +307,13 @@ void main() {
   }
 
   // --- Digicam glow: highlights spill over their edges
-  if (uGlow > 0.0) g = 1.0 - (1.0 - clamp(g, 0.0, 1.0)) * (1.0 - texture(uBloom, uv).rgb * uGlow * 0.75);
+  // (like the noise below, it loses its color with the picture, so black and white stays that)
+  float colorful = 1.0 + min(uSaturation, 0.0);
+  if (uGlow > 0.0) {
+    vec3 spill = texture(uBloom, uv).rgb;
+    spill = mix(vec3(luma(spill)), spill, colorful);
+    g = 1.0 - (1.0 - clamp(g, 0.0, 1.0)) * (1.0 - spill * uGlow * 0.75);
+  }
 
   // --- Post-crop vignette
   if (uVignette.x != 0.0) {
@@ -326,7 +335,7 @@ void main() {
   // --- Film grain (scaled to the image, so preview and export match)
   if (uGrain.x > 0.0) {
     vec2 px = uv * uImageSize / max(uImageSize.x, uImageSize.y);
-    vec2 q = px * (1500.0 / mix(0.6, 3.5, uGrain.y));
+    vec2 q = px * (1500.0 / mix(0.6, 3.5, uGrain.y)) + uSeed;
     float gn = mix(vnoise(q), vnoise(q * 2.7 + 31.7), uGrain.z * 0.6) - 0.5;
     float Yn = clamp(luma(g), 0.0, 1.0);
     g += gn * uGrain.x * 0.16 * (0.35 + 2.6 * Yn * (1.0 - Yn));
@@ -334,16 +343,17 @@ void main() {
 
   // --- Digicam noise: colored specks plus soft blotches, strongest in the dark
   if (uNoise > 0.0) {
-    vec2 q = uv * uImageSize / max(uImageSize.x, uImageSize.y) * 1100.0;
+    vec2 q = uv * uImageSize / max(uImageSize.x, uImageSize.y) * 1100.0 + uSeed;
     vec3 fine = vec3(vnoise(q), vnoise(q + 47.3), vnoise(q + 91.7)) - 0.5;
     vec3 blotch = vec3(vnoise(q * 0.21 + 7.0), vnoise(q * 0.21 + 61.0), vnoise(q * 0.21 + 113.0)) - 0.5;
     vec3 n = mix(vec3(luma(fine)), fine, 0.6) + (blotch - luma(blotch)) * 0.45;
+    n = mix(vec3(luma(n)), n, colorful);
     g += n * uNoise * 0.34 * mix(1.0, 0.3, clamp(luma(g), 0.0, 1.0));
   }
 
   // --- Date stamp: solid characters with a soft halo
   if (uStampOn > 0.0) {
-    vec2 sp = (uv - uStampRect.xy) / uStampRect.zw;
+    vec2 sp = (at - uStampRect.xy) / uStampRect.zw;
     vec2 inside = step(vec2(0.0), sp) * step(sp, vec2(1.0));
     vec2 mask = texture(uStamp, clamp(sp, 0.0, 1.0)).rg * inside.x * inside.y * uStampOn;
     g = 1.0 - (1.0 - clamp(g, 0.0, 1.0)) * (1.0 - vec3(1.0, 0.28, 0.04) * mask.g * 0.55);

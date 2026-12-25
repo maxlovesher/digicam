@@ -142,21 +142,6 @@ code {
   gap: 10px;
 }
 
-.logo {
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-}
-
-.logo .icon {
-  width: 18px;
-  height: 18px;
-}
-
 .wordmark {
   font-size: 16px;
   font-weight: 700;
@@ -1782,8 +1767,13 @@ input.slider-input {
   line-height: 1.5;
 }
 
-.welcome-text .link-btn {
+.welcome-links .link-btn {
   font-size: 14px;
+}
+
+.welcome-links {
+  display: flex;
+  gap: 18px;
 }
 
 .welcome-actions {
@@ -1950,6 +1940,442 @@ input.slider-input {
 
 .paper.is-active {
   box-shadow: 0 0 0 2px var(--bg1), 0 0 0 4px var(--accent);
+}
+
+/* ---------- camera ---------- */
+
+.cam,
+.roll {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 50px minmax(0, 1fr) auto;
+  background: var(--bg0);
+  touch-action: manipulation; /* quick presses of the shutter must not zoom the page */
+}
+
+.cam-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+
+.cam-tools {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  margin-right: 40px; /* as wide as the close button, to stay centered */
+}
+
+.cam-tool {
+  height: 34px;
+  min-width: 44px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 17px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cam-tool:hover:not(:disabled) {
+  background: var(--bg3);
+}
+
+.cam-tool.is-on {
+  background: #fbe4d9;
+  color: #9f3103;
+}
+
+.cam-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cam-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 4px 12px 10px;
+  container-type: size;
+}
+
+/* the digicam's back: a screen in a colored body, as large as fits. 24px and 46px are its padding. */
+.cam-body {
+  width: min(100cqw, (100cqh - 46px) * var(--ratio) + 24px);
+  padding: 12px 12px 0;
+  border-radius: 24px;
+  box-shadow: inset 0 0 0 1px rgba(20, 24, 32, 0.12), var(--shadow);
+  color: #24272c;
+  transition: background 0.25s;
+}
+
+.cam-body.is-dark {
+  color: #f1f1ee;
+}
+
+.cam-screen {
+  position: relative;
+  aspect-ratio: var(--ratio);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 13px;
+  background: #0d0e10;
+}
+
+.cam-screen canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cam-name {
+  display: block;
+  height: 34px;
+  line-height: 34px;
+  text-align: center;
+  font-weight: 600;
+}
+
+/* focus corners, drawn as eight short lines */
+.cam-focus {
+  --c: rgba(255, 255, 255, 0.75) 0 0;
+  position: absolute;
+  width: 26%;
+  aspect-ratio: 4 / 3;
+  background:
+    linear-gradient(var(--c)) 0 0 / 14px 1.5px,
+    linear-gradient(var(--c)) 0 0 / 1.5px 14px,
+    linear-gradient(var(--c)) 100% 0 / 14px 1.5px,
+    linear-gradient(var(--c)) 100% 0 / 1.5px 14px,
+    linear-gradient(var(--c)) 0 100% / 14px 1.5px,
+    linear-gradient(var(--c)) 0 100% / 1.5px 14px,
+    linear-gradient(var(--c)) 100% 100% / 14px 1.5px,
+    linear-gradient(var(--c)) 100% 100% / 1.5px 14px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.cam-rec {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(13, 14, 16, 0.6);
+  color: #fff;
+  font-weight: 600;
+}
+
+.cam-rec::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff3b2f;
+}
+
+.cam-blink {
+  position: absolute;
+  inset: 0;
+  background: #0d0e10;
+  pointer-events: none;
+  animation: booth-flash 0.35s ease-out both;
+}
+
+/* the screen as a flash for cameras without their own */
+.cam-light {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: #fff;
+}
+
+.cam-message {
+  position: relative;
+  max-width: 300px;
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  color: #e8e9eb;
+  font-size: 14px;
+}
+
+.cam-message p {
+  margin: 0 0 12px;
+}
+
+.cam-message .btn {
+  color: var(--text);
+}
+
+.cam-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-bottom: 18px;
+}
+
+.cam-picker {
+  width: 100%;
+  transition: opacity 0.2s;
+}
+
+.cam-picker[inert] {
+  opacity: 0.35;
+}
+
+.cam-pick {
+  width: 72px;
+}
+
+.cam-pick-body {
+  display: block;
+  padding: 4px 4px 9px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(20, 24, 32, 0.14);
+}
+
+.cam-pick .tpl-thumb,
+.cam-pick.is-active .tpl-thumb {
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.cam-pick.is-active .cam-pick-body {
+  box-shadow: 0 0 0 2px var(--bg0), 0 0 0 4px var(--accent);
+}
+
+.cam-controls {
+  display: grid;
+  grid-template-columns: 56px 72px 56px;
+  align-items: center;
+  justify-items: center;
+  gap: 34px;
+}
+
+.cam-shutter {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.cam-shutter span {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: width 0.15s, height 0.15s, border-radius 0.15s;
+}
+
+.cam-shutter.is-video span {
+  background: #e0301e;
+}
+
+.cam-shutter.is-recording span {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+
+.cam-shutter:active:not(:disabled) span {
+  width: 50px;
+  height: 50px;
+}
+
+.cam-shutter:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cam-last {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg3);
+}
+
+.cam-last img,
+.roll-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.cam-last span {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.cam-flip {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg3);
+}
+
+.cam-flip .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.cam-flip:disabled,
+.cam-last:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.roll {
+  z-index: 3;
+}
+
+.roll-count {
+  flex: 1;
+}
+
+.roll-stage {
+  display: grid;
+  place-items: center;
+  margin: 4px 12px 10px;
+  container-type: size;
+}
+
+.roll-stage img,
+.roll-stage video {
+  max-width: 100cqw;
+  max-height: 100cqh;
+  border-radius: 10px;
+}
+
+.roll-thumb {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--bg3);
+}
+
+.roll-thumb.is-active {
+  box-shadow: 0 0 0 2px var(--bg0), 0 0 0 4px var(--accent);
+}
+
+.roll-thumb span {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgba(13, 14, 16, 0.7);
+  color: #fff;
+  font-size: 12px;
+}
+
+.roll-note {
+  margin: 0;
+}
+
+.roll-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+@media (max-width: 480px) {
+  .cam-tools {
+    gap: 3px;
+    margin-right: 0;
+  }
+
+  .cam-tool {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .roll .btn-lg {
+    height: 44px;
+    padding: 0 15px;
+    font-size: 14px;
+  }
+}
+
+/* a phone held sideways: controls beside the picture instead of below it */
+@media (max-height: 480px) and (orientation: landscape) {
+  .cam,
+  .roll {
+    grid-template-columns: minmax(0, 1fr) 270px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .cam-stage,
+  .roll-stage {
+    grid-row: 1 / 3;
+    margin: 8px 0 8px 12px;
+  }
+
+  .cam-head {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 44px;
+  }
+
+  .cam-head .cam-tools {
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 0;
+  }
+
+  .cam-panel {
+    grid-column: 2;
+    justify-content: center;
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+
+  .cam-controls {
+    gap: 16px;
+  }
 }
 
 /* ---------- modal ---------- */

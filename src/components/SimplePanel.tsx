@@ -33,7 +33,7 @@ const TOOLS: { id: string; label: string; icon: IconName; controls: Control[] }[
   {
     id: 'digicam',
     label: 'Digicam',
-    icon: 'camera',
+    icon: 'flash',
     controls: DIGICAM_CONTROLS.map(({ key, label, hint }) => ({
       id: key,
       label,
