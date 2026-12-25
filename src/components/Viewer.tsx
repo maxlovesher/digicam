@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FrameMixer } from '../engine/motion';
 import { Renderer } from '../engine/renderer';
 import { decodeImage, formatTime } from '../lib/files';
 import { usesCharacters } from '../lib/keys';
@@ -51,7 +52,7 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const beforeRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const workRef = useRef<HTMLCanvasElement | null>(null);
+  const mixerRef = useRef<FrameMixer | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
   const settingsRef = useRef(settings);
   const takenRef = useRef<number | null>(null);
@@ -130,15 +131,17 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
   };
 
   /** Pull the current video frame through the engine. */
-  const drawVideoFrame = () => {
+  const drawVideoFrame = (jump = false) => {
     const v = videoRef.current;
-    const work = workRef.current;
     const r = rendererRef.current;
-    if (!v || !work || !r || v.readyState < 2 || !imgRef.current) return;
-    work.getContext('2d')!.drawImage(v, 0, 0, work.width, work.height);
-    r.setImage(work);
+    const size = imgRef.current;
+    if (!v || !r || v.readyState < 2 || !size) return;
+    beforeRef.current?.getContext('2d')?.drawImage(v, 0, 0, size.w, size.h);
+    const mixer = (mixerRef.current ??= new FrameMixer());
+    if (!mixer.push(size.w, size.h, v.currentTime, settingsRef.current.lofi, (ctx) => ctx.drawImage(v, 0, 0, size.w, size.h), jump)) return;
+    r.setImage(mixer.canvas);
+    r.time = mixer.time;
     renderNow();
-    beforeRef.current?.getContext('2d')?.drawImage(work, 0, 0);
   };
 
   const photoId = photo?.id;
@@ -160,6 +163,7 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
         .then((bmp) => {
           if (cancelled || !rendererRef.current) return;
           rendererRef.current.setImage(bmp);
+          rendererRef.current.time = null;
           const bc = beforeRef.current!;
           bc.width = bmp.width;
           bc.height = bmp.height;
@@ -181,15 +185,12 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
       const s = Math.min(1, VIDEO_PREVIEW_EDGE / Math.max(v.videoWidth, v.videoHeight));
       const w = Math.max(2, Math.round(v.videoWidth * s));
       const h = Math.max(2, Math.round(v.videoHeight * s));
-      workRef.current ??= document.createElement('canvas');
-      workRef.current.width = w;
-      workRef.current.height = h;
       beforeRef.current!.width = w;
       beforeRef.current!.height = h;
       setDuration(Number.isFinite(v.duration) ? v.duration : 0);
       setImg({ id: photo.id, w, h });
       setLoading(false);
-      drawVideoFrame();
+      drawVideoFrame(true);
     };
     const onError = () => {
       if (cancelled) return;
@@ -224,7 +225,7 @@ export function Viewer({ photo, settings, previewName, onPickFiles, onHistogram,
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    const onSeeked = () => drawVideoFrame();
+    const onSeeked = () => drawVideoFrame(true);
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
     const onTime = () => {

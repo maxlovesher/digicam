@@ -15,6 +15,7 @@ import { Welcome } from './components/Welcome';
 import { bakeCube } from './engine/bake';
 import { ExportCanceled, exportItems } from './engine/export';
 import type { Shot } from './lib/camera';
+import { CRAZY_TEMPLATES } from './lib/crazy';
 import { BUILTIN_TEMPLATES, DIGICAM_TEMPLATES, defaultSettings, mergeSettings, scaleSettings, type DeepPartial } from './lib/defaults';
 import { takenDate } from './lib/exif';
 import { FEATURED_TEMPLATES } from './lib/featured';
@@ -53,7 +54,7 @@ interface Snapshot {
 const HISTORY_LIMIT = 60;
 
 /** Looks shown off on the welcome screen. */
-const WELCOME_LOOKS = [DIGICAM_TEMPLATES[0], DIGICAM_TEMPLATES[2], DIGICAM_TEMPLATES[3]];
+const WELCOME_LOOKS = [DIGICAM_TEMPLATES[0], CRAZY_TEMPLATES[0], DIGICAM_TEMPLATES[3]];
 
 export default function App() {
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -88,7 +89,7 @@ export default function App() {
 
   const active = photos.find((p) => p.id === activeId) ?? null;
   const current: Look = active ?? draft;
-  const allTemplates = useMemo(() => [...userTemplates, ...FEATURED_TEMPLATES, ...DIGICAM_TEMPLATES, ...BUILTIN_TEMPLATES], [userTemplates]);
+  const allTemplates = useMemo(() => [...userTemplates, ...FEATURED_TEMPLATES, ...DIGICAM_TEMPLATES, ...CRAZY_TEMPLATES, ...BUILTIN_TEMPLATES], [userTemplates]);
   const currentTemplate = current.templateId ? (allTemplates.find((t) => t.id === current.templateId) ?? null) : null;
 
   useEffect(() => saveUserTemplates(userTemplates), [userTemplates]);
@@ -280,7 +281,7 @@ export default function App() {
     try {
       const text = bakeCube(settings, name);
       downloadBlob(new Blob([text], { type: 'text/plain' }), `${slug(name)}.cube`);
-      setToast(`Saved ${slug(name)}.cube — grain, clarity, vignette and digicam effects aren't included (LUTs are color only)`);
+      setToast(`Saved ${slug(name)}.cube — grain, clarity, vignette, digicam and lo-fi effects aren't included (LUTs are color only)`);
     } catch (e) {
       setToast(`Couldn't make the LUT: ${errorText(e)}`);
     }
@@ -490,8 +491,16 @@ export default function App() {
     setCameraOpen(true);
   };
   const covered = boothOpen || cameraOpen;
-  const digicams = useMemo(() => [...DIGICAM_TEMPLATES, ...userTemplates], [userTemplates]);
-  const boothLooks = useMemo(() => [...DIGICAM_TEMPLATES, ...userTemplates, ...FEATURED_TEMPLATES, ...BUILTIN_TEMPLATES], [userTemplates]);
+  const cameraGroups = useMemo(
+    () =>
+      [
+        { label: 'Digicams', templates: DIGICAM_TEMPLATES },
+        { label: 'Crazy', templates: CRAZY_TEMPLATES },
+        { label: 'My looks', templates: userTemplates },
+      ].filter((g) => g.templates.length),
+    [userTemplates],
+  );
+  const boothLooks = useMemo(() => [...DIGICAM_TEMPLATES, ...CRAZY_TEMPLATES, ...userTemplates, ...FEATURED_TEMPLATES, ...BUILTIN_TEMPLATES], [userTemplates]);
   const previewBitmap = active?.thumb ?? sample;
   const viewerSettings = hovered ? hovered.settings : current.settings;
 
@@ -591,6 +600,7 @@ export default function App() {
           <TemplateList
             featured={FEATURED_TEMPLATES}
             digicam={DIGICAM_TEMPLATES}
+            crazy={CRAZY_TEMPLATES}
             builtins={BUILTIN_TEMPLATES}
             userTemplates={userTemplates}
             activeId={current.templateId}
@@ -631,6 +641,7 @@ export default function App() {
               { label: 'My looks', templates: userTemplates },
               { label: 'Featured', templates: FEATURED_TEMPLATES },
               { label: 'Digicam', templates: DIGICAM_TEMPLATES },
+              { label: 'Crazy', templates: CRAZY_TEMPLATES },
               { label: 'Starter', templates: BUILTIN_TEMPLATES },
             ]}
             previewBitmap={previewBitmap}
@@ -710,7 +721,7 @@ export default function App() {
       )}
       {cameraOpen && (
         <Camera
-          digicams={digicams}
+          groups={cameraGroups}
           sample={sample}
           shots={shots}
           onShot={(shot) => setShots((ss) => [shot, ...ss])}

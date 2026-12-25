@@ -1,4 +1,5 @@
 import { identityCurve, sanitizeCurve } from './curve';
+import { LOFI_CONTROLS } from './lofi';
 import { CURVE_CHANNELS, HSL_COLORS, type HslAdjust, type HslColor, type Settings, type Template } from './types';
 
 export type DeepPartial<T> = {
@@ -27,6 +28,7 @@ export function defaultSettings(): Settings {
     vignette: { amount: 0, midpoint: 50, roundness: 0, feather: 50 },
     grain: { amount: 0, size: 25, roughness: 50 },
     digicam: { flash: 0, glow: 0, fringe: 0, noise: 0, lowres: 0, stamp: 0, stampFormat: null, stampText: null },
+    lofi: { vhs: 0, glitch: 0, pixel: 0, crush: 0, scan: 0, fisheye: 0, leak: 0, trails: 0, choppy: 0, paletteAmount: 0, palette: null },
     curve: { master: identityCurve(), red: identityCurve(), green: identityCurve(), blue: identityCurve() },
     hsl,
     grading: { shadows: zone(), midtones: zone(), highlights: zone(), global: zone(), blending: 50, balance: 0 },
@@ -81,6 +83,7 @@ export function scaleSettings(s: Settings, k: number): Settings {
   for (const key of ['flash', 'glow', 'fringe', 'noise', 'lowres', 'stamp'] as const) {
     out.digicam[key] = Math.round(lerp(s.digicam[key], 0, 0, 100));
   }
+  for (const { key } of LOFI_CONTROLS) out.lofi[key] = Math.round(lerp(s.lofi[key], 0, 0, 100));
   for (const c of HSL_COLORS) {
     out.hsl[c] = { hue: Math.round(lerp(s.hsl[c].hue, 0)), sat: Math.round(lerp(s.hsl[c].sat, 0)), lum: Math.round(lerp(s.hsl[c].lum, 0)) };
   }
@@ -95,7 +98,7 @@ export function scaleSettings(s: Settings, k: number): Settings {
   return out;
 }
 
-const builtin = (id: string, name: string, note: string, patch: DeepPartial<Settings>): Template => ({
+export const builtin = (id: string, name: string, note: string, patch: DeepPartial<Settings>): Template => ({
   id: `builtin-${id}`,
   name,
   note,

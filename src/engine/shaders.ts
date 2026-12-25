@@ -98,7 +98,18 @@ uniform float uLowres;
 uniform float uStampOn;
 uniform vec4 uStampRect;  // left, top, width, height (uv)
 uniform bool uMirror;      // flips the picture but not the date stamp
-uniform vec2 uSeed;        // moves the noise, so it shimmers in live video
+uniform vec2 uSeed;        // moves the noise from frame to frame in videos
+uniform float uTime;       // seconds
+uniform float uVhs;        // lo-fi effects, all 0..1
+uniform float uGlitch;
+uniform float uPixel;
+uniform float uCrush;
+uniform float uScan;
+uniform float uFisheye;
+uniform float uLeak;
+uniform float uPalette;
+uniform bool uPalSteps;
+uniform vec3 uPal[5];      // dark to bright
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float CURVE_N = 1024.0;
@@ -177,6 +188,50 @@ float vnoise(vec2 p) {
              mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+float longEdge() { return max(uImageSize.x, uImageSize.y); }
+/** Number of square cells across and down, with n along the long edge. */
+vec2 cells(float n) { return max(floor(uImageSize / longEdge() * n + 0.5), 1.0); }
+float pixelCount() { return mix(420.0, 60.0, pow(uPixel, 0.5)); }
+/** The mip level where one texel covers one of n cells. */
+float lodFor(float n) { return max(log2(longEdge() / n), 0.0); }
+
+// Lo-fi effects that move the picture around. Returns where to read the source for this point of the frame.
+vec2 warp(vec2 uv) {
+  float tick = floor(uTime * 30.0);
+  if (uFisheye > 0.0) {
+    vec2 fit = uImageSize / min(uImageSize.x, uImageSize.y);
+    vec2 p = (uv - 0.5) * 2.0 * fit;
+    p *= mix(1.0, mix(0.42, 1.0, smoothstep(0.0, 1.25, length(p))), uFisheye);
+    uv = p / fit * 0.5 + 0.5;
+  }
+  if (uVhs > 0.0) {
+    float line = floor(uv.y * 240.0);
+    float x = (vnoise(vec2(uv.y * 22.0, uTime * 4.0)) - 0.5) * 0.010 + (hash12(vec2(line, tick)) - 0.5) * 0.003;
+    // the tracking band rolls through, and the last lines are always torn
+    float band = 1.0 - smoothstep(0.0, 0.05, abs(uv.y - fract(uTime * 0.11 + 0.7)));
+    float torn = smoothstep(0.955, 0.985, uv.y);
+    x += (hash12(vec2(line, tick + 9.0)) - 0.35) * (band * 0.05 + torn * 0.16);
+    uv.x += x * uVhs;
+  }
+  if (uGlitch > 0.0) {
+    float beat = floor(uTime * 9.0);
+    // short bursts, with calmer moments in between
+    float amp = uGlitch * (hash12(vec2(beat, 4.0)) > 0.45 || uTime < 0.45 && uTime > 0.35 ? 1.0 : 0.25);
+    for (int i = 0; i < 2; i++) {
+      float n = float(i);
+      float row = floor(uv.y * (i == 0 ? 9.0 : 31.0) + hash12(vec2(beat, n)) * 5.0);
+      float pick = hash12(vec2(row, beat + n * 17.0));
+      if (pick > 1.0 - 0.42 * amp) uv.x += (hash12(vec2(row + 3.0, beat)) - 0.5) * (i == 0 ? 0.30 : 0.16) * amp;
+    }
+    uv.x = fract(uv.x);
+  }
+  if (uPixel > 0.0) {
+    vec2 grid = cells(pixelCount());
+    uv = (floor(uv * grid) + 0.5) / grid;
+  }
+  return uv;
+}
+
 // The source at a mip level; below 0 picks the level that fits the output, as usual.
 vec3 tap(vec2 p, float lod) {
   return lod < 0.0 ? texture(uSrc, p).rgb : textureLod(uSrc, p, lod).rgb;
@@ -192,10 +247,13 @@ vec3 tapLens(vec2 p, float lod) {
   return c;
 }
 vec3 readSource(vec2 uv) {
-  if (uLowres <= 0.0) return tapLens(uv, -1.0);
+  // Jumps in uv would make the automatic level blur the seams, so the lo-fi effects name one.
+  bool moved = uFisheye + uVhs + uGlitch + uPixel > 0.0;
+  float base = uPixel > 0.0 ? lodFor(pixelCount()) : 0.0;
+  if (uLowres <= 0.0) return tapLens(uv, moved ? base : -1.0);
   // Pretend the sensor only had this many pixels across, whatever size is being drawn.
   float sensor = 2400.0 * pow(420.0 / 2400.0, uLowres);
-  float lod = max(log2(max(uImageSize.x, uImageSize.y) / sensor), 0.0);
+  float lod = max(lodFor(sensor), base);
   vec3 c = tapLens(uv, lod);
   // Those cameras sharpened hard to hide it, and JPEG stored color at a fraction of the detail.
   c += (c - tap(uv, lod + 1.3)) * uLowres * 0.9;
@@ -203,10 +261,39 @@ vec3 readSource(vec2 uv) {
   return clamp(luma(c) + mix(c - luma(c), smeared - luma(smeared), min(uLowres * 1.4, 1.0)), 0.0, 1.0);
 }
 
+// Tape bleeds color sideways, glitches pull red and blue apart, and bad compression works in blocks.
+vec3 breakUp(vec3 c, vec2 uv) {
+  float lod = uPixel > 0.0 ? lodFor(pixelCount()) : lodFor(900.0);
+  if (uVhs > 0.0) {
+    vec3 bleed = vec3(0.0);
+    for (int i = 0; i < 6; i++) bleed += tap(uv - vec2((float(i) - 0.6) * 0.0095 * uVhs, 0.0), lod + 1.5) / 6.0;
+    // tape is soft from side to side but keeps a bright ghost line after hard edges
+    float soft = (luma(tap(uv - vec2(0.0024, 0.0), lod)) + luma(tap(uv + vec2(0.0024, 0.0), lod)) + luma(c)) / 3.0;
+    float ghost = luma(c) - luma(tap(uv - vec2(0.012, 0.0), lod + 1.0));
+    c = mix(luma(c), soft + ghost * 0.12, uVhs) + mix(c - luma(c), (bleed - luma(bleed)) * 1.35, uVhs);
+  }
+  if (uGlitch > 0.0) {
+    float s = uGlitch * (0.006 + 0.016 * hash12(vec2(floor(uTime * 9.0), 8.0)));
+    c.r += tap(uv + vec2(s, 0.0), lod).r - tap(uv, lod).r;
+    c.b += tap(uv - vec2(s, 0.0), lod).b - tap(uv, lod).b;
+  }
+  if (uCrush > 0.0) {
+    float n = mix(150.0, 62.0, uCrush);
+    vec2 grid = cells(n);
+    vec3 block = tap((floor(uv * grid) + 0.5) / grid, lodFor(n));
+    float levels = mix(28.0, 7.0, uCrush);
+    float detail = floor((luma(c) - luma(block)) * levels + 0.5) / levels;
+    float flatY = floor(luma(block) * levels * 2.5 + 0.5) / (levels * 2.5);
+    c = mix(c, flatY + detail + (block - luma(block)) * 1.1, min(uCrush * 1.5, 1.0));
+  }
+  return clamp(c, 0.0, 1.0);
+}
+
 void main() {
   vec2 at = vec2(vUv.x, 1.0 - vUv.y); // textures hold the image top row first
-  vec2 uv = uMirror ? vec2(1.0 - at.x, at.y) : at;
-  vec3 src = readSource(uv);
+  vec2 frame = uMirror ? vec2(1.0 - at.x, at.y) : at; // the point in the finished frame
+  vec2 uv = warp(frame);                              // the point of the scene that shows up there
+  vec3 src = breakUp(readSource(uv), uv);
   vec3 bS = texture(uBlurS, uv).rgb;
   vec3 bM = texture(uBlurM, uv).rgb;
   vec3 bL = texture(uBlurL, uv).rgb;
@@ -240,7 +327,7 @@ void main() {
   lin *= wb * exp2(uExposure);
   // Built-in flash: lights the middle of the frame, hits bright things hardest, never reaches the background
   if (uFlash > 0.0) {
-    vec2 fp = (uv - vec2(0.5, 0.47)) * uImageSize / max(uImageSize.x, uImageSize.y);
+    vec2 fp = (frame - vec2(0.5, 0.47)) * uImageSize / max(uImageSize.x, uImageSize.y);
     float lit = 1.0 - smoothstep(0.08, 0.62, length(fp));
     float near = smoothstep(0.05, 0.7, luma(bM));
     float stops = lit * (0.3 + 0.8 * near) - (1.0 - lit) * (1.3 - 0.6 * near);
@@ -317,7 +404,7 @@ void main() {
 
   // --- Post-crop vignette
   if (uVignette.x != 0.0) {
-    vec2 p = uv * 2.0 - 1.0;
+    vec2 p = frame * 2.0 - 1.0;
     float aspect = uImageSize.x / uImageSize.y;
     float r = uVignette.z;
     vec2 circ = aspect >= 1.0 ? vec2(1.0, 1.0 / aspect) : vec2(aspect, 1.0);
@@ -332,9 +419,18 @@ void main() {
     else g = mix(g, vec3(1.0), uVignette.x * m);
   }
 
+  // --- Light leak: warm light creeping in from the edges
+  if (uLeak > 0.0) {
+    float drift = uTime * 0.35;
+    float a = (1.0 - smoothstep(0.0, 0.62, frame.x + (vnoise(vec2(frame.y * 2.2, drift)) - 0.6) * 0.6)) * (0.8 + 0.6 * vnoise(vec2(frame.y * 1.4 + 9.0, drift)));
+    float b = (1.0 - smoothstep(0.0, 0.42, 1.0 - frame.x + (vnoise(vec2(frame.y * 3.0 + 20.0, drift * 1.3)) - 0.35) * 0.8)) * 0.9;
+    vec3 leak = mix(vec3(1.0, 0.16, 0.03), vec3(1.0, 0.70, 0.30), min(a * a, 1.0)) * a + vec3(1.0, 0.22, 0.30) * b;
+    g = 1.0 - (1.0 - clamp(g, 0.0, 1.0)) * (1.0 - clamp(leak * uLeak, 0.0, 1.0));
+  }
+
   // --- Film grain (scaled to the image, so preview and export match)
   if (uGrain.x > 0.0) {
-    vec2 px = uv * uImageSize / max(uImageSize.x, uImageSize.y);
+    vec2 px = frame * uImageSize / max(uImageSize.x, uImageSize.y);
     vec2 q = px * (1500.0 / mix(0.6, 3.5, uGrain.y)) + uSeed;
     float gn = mix(vnoise(q), vnoise(q * 2.7 + 31.7), uGrain.z * 0.6) - 0.5;
     float Yn = clamp(luma(g), 0.0, 1.0);
@@ -343,7 +439,7 @@ void main() {
 
   // --- Digicam noise: colored specks plus soft blotches, strongest in the dark
   if (uNoise > 0.0) {
-    vec2 q = uv * uImageSize / max(uImageSize.x, uImageSize.y) * 1100.0 + uSeed;
+    vec2 q = (uPixel > 0.0 ? uv : frame) * uImageSize / max(uImageSize.x, uImageSize.y) * 1100.0 + uSeed;
     vec3 fine = vec3(vnoise(q), vnoise(q + 47.3), vnoise(q + 91.7)) - 0.5;
     vec3 blotch = vec3(vnoise(q * 0.21 + 7.0), vnoise(q * 0.21 + 61.0), vnoise(q * 0.21 + 113.0)) - 0.5;
     vec3 n = mix(vec3(luma(fine)), fine, 0.6) + (blotch - luma(blotch)) * 0.45;
@@ -358,6 +454,45 @@ void main() {
     vec2 mask = texture(uStamp, clamp(sp, 0.0, 1.0)).rg * inside.x * inside.y * uStampOn;
     g = 1.0 - (1.0 - clamp(g, 0.0, 1.0)) * (1.0 - vec3(1.0, 0.28, 0.04) * mask.g * 0.55);
     g = mix(g, vec3(1.0, 0.56, 0.16), mask.r * 0.95);
+  }
+
+  // --- Color map: brightness picks one of five colors
+  if (uPalette > 0.0) {
+    float t = clamp(luma(clamp(g, 0.0, 1.0)), 0.0, 1.0) * 4.0;
+    if (uPalSteps) {
+      vec2 cell = floor(uv * cells(uPixel > 0.0 ? pixelCount() : 300.0));
+      float dots = fract(dot(mod(cell, 2.0), vec2(0.5, 0.75))) * 0.75 + 0.125; // 2x2 pattern between two colors
+      t = floor(t + dots);
+    }
+    int i = int(min(floor(t), 3.0));
+    g = mix(g, mix(uPal[i], uPal[i + 1], t - float(i)), uPalette);
+  }
+
+  // --- Tape dropouts: white specks that streak, thickest where the tracking is off
+  if (uVhs > 0.0) {
+    float tick = floor(uTime * 30.0);
+    float line = floor(frame.y * 240.0);
+    float band = 1.0 - smoothstep(0.0, 0.05, abs(frame.y - fract(uTime * 0.11 + 0.7)));
+    float torn = smoothstep(0.955, 0.985, frame.y);
+    float streak = vnoise(vec2(frame.x * 26.0 + hash12(vec2(line, tick)) * 90.0, line + tick * 3.0));
+    float off = max(band, torn);
+    bool dropout = hash12(vec2(line + 5.0, tick)) > 0.985; // elsewhere only the odd line
+    g += smoothstep(0.90 - 0.32 * off, 1.0, streak) * uVhs * (dropout ? 0.8 : off * 0.75);
+  }
+
+  // --- Old TV: dark lines, colored stripes and a slow bright bar
+  if (uScan > 0.0) {
+    float lines = min(270.0 * uImageSize.y / min(uImageSize.x, uImageSize.y), uImageSize.y / 3.0);
+    float dark = 0.5 + 0.5 * cos(frame.y * lines * 6.2832);
+    float bar = smoothstep(0.75, 1.0, cos((frame.y - uTime * 0.17) * 6.2832));
+    g *= (1.0 - uScan * 0.5 * dark) * (1.0 + uScan * (0.22 + 0.12 * bar));
+  }
+
+  // --- Fisheye: the edge of the lens
+  if (uFisheye > 0.0) {
+    vec2 p = (frame - 0.5) * 2.0 * uImageSize / min(uImageSize.x, uImageSize.y);
+    float edge = mix(2.6, 1.02, uFisheye);
+    g *= 1.0 - smoothstep(edge - 0.09, edge, length(p));
   }
 
   outColor = vec4(clamp(g, 0.0, 1.0), 1.0);

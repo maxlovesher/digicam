@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FrameMixer } from '../engine/motion';
 import { canRecord, record, type Recording } from '../engine/recorder';
 import { Renderer } from '../engine/renderer';
 import { drawThumb } from '../engine/thumbs';
@@ -11,7 +12,8 @@ import { Icon } from './Icon';
 import { TemplatePreview } from './TemplateList';
 
 interface Props {
-  digicams: Template[];
+  /** The digicams to pick from, in the order they're shown. */
+  groups: { label: string; templates: Template[] }[];
   /** Shown in the previews until the camera is on. */
   sample: ImageBitmap | null;
   /** Newest first. The app keeps them, so closing the camera loses nothing. */
@@ -52,8 +54,8 @@ function drawCover(target: HTMLCanvasElement, src: HTMLCanvasElement) {
 const hasTorch = (track: MediaStreamTrack) => !!(track.getCapabilities?.() as { torch?: boolean } | undefined)?.torch;
 const setTorch = (track: MediaStreamTrack, on: boolean) => track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }).catch(() => {});
 
-export function Camera({ digicams, sample, shots, onShot, onSaved, onDelete, onEdit, onClose, onMessage }: Props) {
-  const [digicam, setDigicam] = useState(digicams[0]);
+export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdit, onClose, onMessage }: Props) {
+  const [digicam, setDigicam] = useState(groups[0].templates[0]);
   const [mode, setMode] = useState<ShotKind>('photo');
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +84,8 @@ export function Camera({ digicams, sample, shots, onShot, onSaved, onDelete, onE
   const screen = useRef<HTMLCanvasElement>(null);
   /** What a recording films: the picture without the mirror. */
   const film = useRef<HTMLCanvasElement>(null);
+  /** The live frame before the look, with any trails in it. */
+  const mixed = useRef<HTMLCanvasElement | null>(null);
   /** Draws the current frame, without the mirror, onto the film. */
   const expose = useRef<() => void>(() => {});
   const track = useRef<MediaStreamTrack | null>(null);
@@ -144,7 +148,9 @@ export function Camera({ digicams, sample, shots, onShot, onSaved, onDelete, onE
       renderer = new Renderer();
       // People expect a mirror when they look at themselves. What gets saved is never mirrored.
       const mirror = t.getSettings().facingMode !== 'environment';
-      const work = document.createElement('canvas');
+      const mixer = new FrameMixer();
+      const work = mixer.canvas;
+      mixed.current = work;
       expose.current = () => {
         if (!renderer || !film.current) return;
         if (renderer.mirror) {
@@ -161,11 +167,13 @@ export function Camera({ digicams, sample, shots, onShot, onSaved, onDelete, onE
         last = time;
         const crop = cropToFrame(v.videoWidth, v.videoHeight, zoom);
         const size = liveSize(crop.w, crop.h);
-        sizeTo(work, size.w, size.h);
-        work.getContext('2d')!.drawImage(v, crop.x, crop.y, crop.w, crop.h, 0, 0, size.w, size.h);
+        const moved = mixer.push(size.w, size.h, (performance.now() / 1000) % 200, look.settings.lofi, (ctx) =>
+          ctx.drawImage(v, crop.x, crop.y, crop.w, crop.h, 0, 0, size.w, size.h),
+        );
+        if (!moved) return; // a choppy digicam keeps showing the last picture
         renderer.setImage(work);
         renderer.stampDate = Date.now();
-        renderer.seed = [Math.floor(Math.random() * 200), Math.floor(Math.random() * 200)];
+        renderer.time = mixer.time;
         renderer.mirror = mirror;
         renderer.render(look.settings);
         sizeTo(screen.current, size.w, size.h);
@@ -237,8 +245,14 @@ export function Camera({ digicams, sample, shots, onShot, onSaved, onDelete, onE
     const at = Date.now();
     const crop = cropToFrame(v.videoWidth, v.videoHeight, zoom);
     const plain = document.createElement('canvas');
-    sizeTo(plain, crop.w, crop.h);
-    plain.getContext('2d')!.drawImage(v, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+    if (look.settings.lofi.trails > 0 && mixed.current) {
+      // Trails exist only in the live picture, so take that one even though it's smaller.
+      sizeTo(plain, mixed.current.width, mixed.current.height);
+      plain.getContext('2d')!.drawImage(mixed.current, 0, 0);
+    } else {
+      sizeTo(plain, crop.w, crop.h);
+      plain.getContext('2d')!.drawImage(v, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+    }
     setBlink((n) => n + 1);
     const bitmap = await createImageBitmap(plain);
     const graded = document.createElement('canvas');
@@ -389,30 +403,33 @@ export function Camera({ digicams, sample, shots, onShot, onSaved, onDelete, onE
   const picker = useMemo(
     () => (
       <div className="look-strip">
-        <div className="look-family">
-          <div className="look-row" role="group" aria-label="Digicam">
-            {digicams.map((t) => (
-              <button
-                key={t.id}
-                className={`look cam-pick${t.id === digicam.id ? ' is-active' : ''}`}
-                aria-pressed={t.id === digicam.id}
-                title={t.note}
-                onClick={(e) => {
-                  setDigicam(t);
-                  e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-                }}
-              >
-                <span className="cam-pick-body" style={{ background: bodyOf(t) }}>
-                  <TemplatePreview bitmap={snapshot ?? sample} settings={t.settings} />
-                </span>
-                <span className="look-label">{t.name}</span>
-              </button>
-            ))}
+        {groups.map((g) => (
+          <div className="look-family" key={g.label} role="group" aria-label={g.label}>
+            <span className="look-family-name">{g.label}</span>
+            <div className="look-row">
+              {g.templates.map((t) => (
+                <button
+                  key={t.id}
+                  className={`look cam-pick${t.id === digicam.id ? ' is-active' : ''}`}
+                  aria-pressed={t.id === digicam.id}
+                  title={t.note}
+                  onClick={(e) => {
+                    setDigicam(t);
+                    e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                  }}
+                >
+                  <span className="cam-pick-body" style={{ background: bodyOf(t) }}>
+                    <TemplatePreview bitmap={snapshot ?? sample} settings={t.settings} />
+                  </span>
+                  <span className="look-label">{t.name}</span>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ))}
       </div>
     ),
-    [digicams, digicam, snapshot, sample],
+    [groups, digicam, snapshot, sample],
   );
 
   const tool = (label: string, on: boolean, onClick: () => void, disabled = false, hint = label) => (

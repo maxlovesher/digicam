@@ -35,6 +35,8 @@ stay in their own browser.
   Effects (texture, clarity, dehaze, vignette + details, grain + details) · LUT (.cube)
 - **Digicam**: early-2000s compact camera effects — flash, glow, noise, color fringe, low-res and a burned-in date
   (when the photo was taken, or your own text). Eight ready-made digicam looks.
+- **Lo-fi**: broken on purpose — VHS, glitch, big pixels, crushed quality, scanlines, fisheye, light leaks, ghost trails,
+  dropped frames and color maps (night vision, thermal, handheld game…). Fourteen ready-made **Crazy** looks.
 - **Camera**: pick a digicam and shoot photos or video with it live, on a phone or with a webcam. Front and back camera,
   flash, timer, zoom, date on or off, and sound for video. Save, share or edit what you took.
 - **Photo booth**: your camera with any look live on it, a countdown, and a strip, grid or single print to save or edit.

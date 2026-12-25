@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { defaultSettings, type DeepPartial } from '../lib/defaults';
 import { isIdentity } from '../lib/curve';
+import { LOFI_CONTROLS } from '../lib/lofi';
 import { getLut, getLutsVersion, listLuts, removeLut, subscribeLuts } from '../lib/luts';
 import { CURVE_CHANNELS, GRADE_ZONES, HSL_COLORS, type Settings } from '../lib/types';
 import { ColorGrading } from './ColorGrading';
@@ -8,6 +9,7 @@ import { ColorMixer } from './ColorMixer';
 import { CurveEditor } from './CurveEditor';
 import { DIGICAM_CONTROLS, DigicamPanel } from './DigicamPanel';
 import { Icon } from './Icon';
+import { LofiPanel } from './LofiPanel';
 import { Section } from './Section';
 import { Slider } from './Slider';
 
@@ -22,7 +24,7 @@ const D = defaultSettings();
 const TEMP_TRACK = 'linear-gradient(90deg, #4f7fd1, #9aa4b4 50%, #d9b64a)';
 const TINT_TRACK = 'linear-gradient(90deg, #4fae62, #9aa4b4 50%, #c35ac3)';
 
-type TabId = 'light' | 'color' | 'effects' | 'digicam';
+type TabId = 'light' | 'color' | 'effects' | 'digicam' | 'lofi';
 
 export function EditPanel({ settings: s, onPatch, onLoadLut }: Props) {
   const [tab, setTab] = useState<TabId>('light');
@@ -43,11 +45,14 @@ export function EditPanel({ settings: s, onPatch, onLoadLut }: Props) {
     GRADE_ZONES.some((z) => s.grading[z].sat || s.grading[z].lum) || s.grading.blending !== 50 || s.grading.balance !== 0;
   const digicamChanged = DIGICAM_CONTROLS.some(({ key }) => s.digicam[key] !== 0);
 
+  const lofiChanged = LOFI_CONTROLS.some(({ key }) => s.lofi[key] !== 0);
+
   const tabs: { id: TabId; label: string; changed: boolean }[] = [
     { id: 'light', label: 'Light', changed: lightChanged || curveChanged },
     { id: 'color', label: 'Color', changed: colorChanged || mixerChanged || gradingChanged || !!s.lut.id },
     { id: 'effects', label: 'Effects', changed: effectsChanged },
     { id: 'digicam', label: 'Digicam', changed: digicamChanged },
+    { id: 'lofi', label: 'Lo-fi', changed: lofiChanged },
   ];
 
   return (
@@ -193,6 +198,12 @@ export function EditPanel({ settings: s, onPatch, onLoadLut }: Props) {
       {tab === 'digicam' && (
         <Section title="Digicam" changed={digicamChanged} onReset={() => onPatch({ digicam: D.digicam })}>
           <DigicamPanel digicam={s.digicam} onPatch={onPatch} />
+        </Section>
+      )}
+
+      {tab === 'lofi' && (
+        <Section title="Lo-fi" changed={lofiChanged} onReset={() => onPatch({ lofi: D.lofi })}>
+          <LofiPanel lofi={s.lofi} onPatch={onPatch} />
         </Section>
       )}
     </div>

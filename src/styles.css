@@ -2712,3 +2712,36 @@ textarea.recipe-input {
     transition: none !important;
   }
 }
+
+/* ---------- color maps ---------- */
+
+.palettes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.palette {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 15px;
+  background: var(--bg1);
+  font-size: 12px;
+}
+
+.palette span {
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+}
+
+.palette.is-active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}

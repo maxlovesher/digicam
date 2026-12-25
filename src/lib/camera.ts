@@ -28,6 +28,20 @@ const BODIES: Record<string, string> = {
   'builtin-digi-vga': '#e79ab8',
   'builtin-digi-tape': '#565a63',
   'builtin-digi-mono': '#f4f4f1',
+  'builtin-crazy-vhs': '#3b3f8f',
+  'builtin-crazy-glitch': '#ff3d81',
+  'builtin-crazy-fried': '#ff7a1a',
+  'builtin-crazy-webcam': '#bfc6cf',
+  'builtin-crazy-pocket': '#b9b59c',
+  'builtin-crazy-night': '#2f4433',
+  'builtin-crazy-thermal': '#6b1f9e',
+  'builtin-crazy-cctv': '#70767a',
+  'builtin-crazy-skate': '#f2d13c',
+  'builtin-crazy-ghost': '#b9a6f2',
+  'builtin-crazy-acid': '#3fe0bd',
+  'builtin-crazy-infra': '#f58fae',
+  'builtin-crazy-burn': '#8a4a2c',
+  'builtin-crazy-tv': '#5a3b28',
 };
 export const bodyOf = (look: Template) => BODIES[look.id] ?? '#ffffff';
 

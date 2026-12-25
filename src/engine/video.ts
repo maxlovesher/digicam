@@ -1,5 +1,6 @@
 import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output, QUALITY_HIGH, VideoSample } from 'mediabunny';
 import type { Settings } from '../lib/types';
+import { FrameMixer } from './motion';
 import { Renderer } from './renderer';
 
 /** Largest long edge we encode; 4K keeps encoders and memory happy. */
@@ -30,10 +31,7 @@ export async function exportVideo(
     const w = even(track.displayWidth * scale);
     const h = even(track.displayHeight * scale);
 
-    const work = document.createElement('canvas');
-    work.width = w;
-    work.height = h;
-    const ctx = work.getContext('2d', { alpha: false })!;
+    const mixer = new FrameMixer();
 
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
     const conversion = await Conversion.init({
@@ -49,9 +47,11 @@ export async function exportVideo(
         processedHeight: h,
         process: (sample) => {
           // draw() applies any rotation/flip, so phone videos come out upright
-          sample.draw(ctx, 0, 0, w, h);
-          renderer.setImage(work);
-          renderer.render(settings, w, h);
+          if (mixer.push(w, h, sample.timestamp, settings.lofi, (ctx) => sample.draw(ctx, 0, 0, w, h))) {
+            renderer.setImage(mixer.canvas);
+            renderer.time = mixer.time;
+            renderer.render(settings, w, h);
+          }
           return new VideoSample(renderer.canvas, { timestamp: sample.timestamp, duration: sample.duration });
         },
       },
@@ -72,6 +72,7 @@ export async function exportVideo(
     if (!buffer) throw new Error('Video encoding produced no data');
     return new Blob([buffer], { type: 'video/mp4' });
   } finally {
+    renderer.time = null; // the next item may be a photo
     input.dispose();
   }
 }

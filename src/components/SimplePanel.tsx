@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import type { DeepPartial } from '../lib/defaults';
+import { LOFI_CONTROLS } from '../lib/lofi';
 import type { Look, Settings, Template } from '../lib/types';
 import { Dial } from './Dial';
 import { DIGICAM_CONTROLS, StampOptions, type PatchFn } from './DigicamPanel';
+import { PaletteOptions } from './LofiPanel';
 import { Icon, type IconName } from './Icon';
 import { Slider } from './Slider';
 import { TemplatePreview, type ApplyScope } from './TemplateList';
@@ -42,6 +44,20 @@ const TOOLS: { id: string; label: string; icon: IconName; controls: Control[] }[
       max: 100,
       get: (s) => s.digicam[key],
       patch: (v) => ({ digicam: { [key]: v } }),
+    })),
+  },
+  {
+    id: 'lofi',
+    label: 'Lo-fi',
+    icon: 'glitch',
+    controls: LOFI_CONTROLS.map(({ key, label, hint }) => ({
+      id: key,
+      label,
+      hint,
+      min: 0,
+      max: 100,
+      get: (s) => s.lofi[key],
+      patch: (v) => ({ lofi: { [key]: v } }),
     })),
   },
   {
@@ -193,6 +209,8 @@ export function SimplePanel(props: Props) {
             />
             {control.id === 'stamp' ? (
               <StampOptions digicam={look.settings.digicam} onPatch={onPatch} />
+            ) : control.id === 'paletteAmount' ? (
+              <PaletteOptions lofi={look.settings.lofi} onPatch={onPatch} />
             ) : (
               control.hint && <p className="simple-hint muted">{control.hint}</p>
             )}

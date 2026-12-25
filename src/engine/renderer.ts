@@ -1,5 +1,6 @@
 import { buildCurveLut, CURVE_LUT_SIZE } from '../lib/curve';
 import { getLut, type Lut } from '../lib/luts';
+import { paletteOf, paletteRgb } from '../lib/lofi';
 import { GRADE_ZONES, HSL_COLORS, type Settings } from '../lib/types';
 import { stampText } from '../lib/stamp';
 import { BLUR_FRAG, BRIGHT_FRAG, COPY_FRAG, MAIN_FRAG, VERT } from './shaders';
@@ -31,6 +32,9 @@ const BLUR_LEVELS: [number, number][] = [
 /** Long edge (px) of the digicam glow, and how far apart each blur pass samples to spread it wide. */
 const BLOOM_EDGE = 512;
 const BLOOM_STEPS = [1, 2, 4];
+
+/** The moment of the tape and glitch effects that still pictures show. */
+const STILL_TIME = 0.4;
 
 const unit = (v: number) => Math.min(1, Math.max(0, v / 100));
 
@@ -72,8 +76,8 @@ export class Renderer {
   stampDate: number | null = null;
   /** Shows the picture as in a mirror. The date stamp stays readable. */
   mirror = false;
-  /** Change it every frame to make the noise move; pictures and exports keep [0, 0]. */
-  seed: [number, number] = [0, 0];
+  /** Seconds into the video, which moves the noise, the tape and the glitches. null = a still picture. */
+  time: number | null = null;
   private gl: WebGL2RenderingContext;
   private main: Program;
   private blur: Program;
@@ -221,7 +225,22 @@ export class Renderer {
     f('uStampOn', unit(d.stamp));
     gl.uniform4f(p.loc('uStampRect'), ...this.stampRect());
     gl.uniform1i(p.loc('uMirror'), this.mirror ? 1 : 0);
-    gl.uniform2f(p.loc('uSeed'), ...this.seed);
+    // Stills get a moment where every effect shows. The noise repeats after a few seconds, which nobody can see.
+    const frame = this.time === null ? 0 : Math.floor(this.time * 30) + 1;
+    gl.uniform2f(p.loc('uSeed'), (frame * 73) % 199, (frame * 131) % 211);
+    f('uTime', this.time === null ? STILL_TIME : this.time % 200);
+    const l = s.lofi;
+    f('uVhs', unit(l.vhs));
+    f('uGlitch', unit(l.glitch));
+    f('uPixel', unit(l.pixel));
+    f('uCrush', unit(l.crush));
+    f('uScan', unit(l.scan));
+    f('uFisheye', unit(l.fisheye));
+    f('uLeak', unit(l.leak));
+    const palette = paletteOf(l.palette);
+    f('uPalette', unit(l.paletteAmount));
+    gl.uniform1i(p.loc('uPalSteps'), palette.steps ? 1 : 0);
+    gl.uniform3fv(p.loc('uPal'), paletteRgb(palette));
 
     const hsl = new Float32Array(24);
     let hslOn = false;

@@ -53,6 +53,22 @@ export interface Settings {
     /** Own words instead of the date. */
     stampText: string | null;
   };
+  /** Broken and low quality on purpose. All 0..100. */
+  lofi: {
+    vhs: number;
+    glitch: number;
+    pixel: number;
+    crush: number;
+    scan: number;
+    fisheye: number;
+    leak: number;
+    /** Needs moving pictures, like `choppy`: see src/engine/motion.ts. */
+    trails: number;
+    choppy: number;
+    paletteAmount: number;
+    /** An id from PALETTES; null = the first one. */
+    palette: string | null;
+  };
   curve: Record<CurveChannel, CurvePoint[]>;
   hsl: Record<HslColor, HslAdjust>;
   grading: Record<GradeZoneName, GradeZone> & { blending: number; balance: number };

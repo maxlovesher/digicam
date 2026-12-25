@@ -1,12 +1,13 @@
 import { mergeSettings } from '../lib/defaults';
 import { writeCube } from '../lib/luts';
+import { paletteOf } from '../lib/lofi';
 import type { Settings } from '../lib/types';
 import { Renderer } from './renderer';
 
 /**
  * Bakes the color part of a look into a .cube LUT by rendering an identity "LUT image"
  * (every RGB combination on a grid) through the engine. Spatial effects — texture, clarity,
- * dehaze, vignette, grain, digicam — can't be expressed as a LUT, so they're switched off.
+ * dehaze, vignette, grain, digicam, lo-fi — can't be expressed as a LUT, so they're switched off.
  */
 export function bakeCube(settings: Settings, title: string, size = 33): string {
   const w = size * size;
@@ -37,6 +38,10 @@ export function bakeCube(settings: Settings, title: string, size = 33): string {
     vignette: { amount: 0 },
     grain: { amount: 0 },
     digicam: { flash: 0, glow: 0, fringe: 0, noise: 0, lowres: 0, stamp: 0 },
+    lofi: {
+      vhs: 0, glitch: 0, pixel: 0, crush: 0, scan: 0, fisheye: 0, leak: 0,
+      paletteAmount: paletteOf(settings.lofi.palette).steps ? 0 : settings.lofi.paletteAmount, // a dot pattern isn't a color change
+    },
   });
   const renderer = new Renderer();
   try {
