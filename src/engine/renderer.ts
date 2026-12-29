@@ -237,6 +237,7 @@ export class Renderer {
     f('uScan', unit(l.scan));
     f('uFisheye', unit(l.fisheye));
     f('uLeak', unit(l.leak));
+    f('uSmear', unit(l.smear));
     const palette = paletteOf(l.palette);
     f('uPalette', unit(l.paletteAmount));
     gl.uniform1i(p.loc('uPalSteps'), palette.steps ? 1 : 0);

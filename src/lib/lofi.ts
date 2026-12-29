@@ -10,8 +10,10 @@ export const LOFI_CONTROLS = [
   { key: 'scan', label: 'Scanlines', hint: 'An old TV screen' },
   { key: 'fisheye', label: 'Fisheye', hint: 'Bulging skate-video lens' },
   { key: 'leak', label: 'Light leak', hint: 'Orange light through a cracked film door' },
+  { key: 'smear', label: 'Light streaks', hint: 'Bright lights draw a white line up and down, like old digicam sensors' },
   { key: 'trails', label: 'Trails', hint: 'Moving things leave a ghost. Videos and the live camera only' },
   { key: 'choppy', label: 'Choppy', hint: 'Drops frames. Videos and the live camera only' },
+  { key: 'comb', label: 'Combing', hint: 'Moving edges split into lines, like tape camcorders. Videos and the live camera only' },
   { key: 'paletteAmount', label: 'Color map', hint: 'Swaps every color for a new set' },
 ] as const;
 

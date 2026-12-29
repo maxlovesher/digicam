@@ -107,6 +107,7 @@ uniform float uCrush;
 uniform float uScan;
 uniform float uFisheye;
 uniform float uLeak;
+uniform float uSmear;
 uniform float uPalette;
 uniform bool uPalSteps;
 uniform vec3 uPal[5];      // dark to bright
@@ -289,11 +290,23 @@ vec3 breakUp(vec3 c, vec2 uv) {
   return clamp(c, 0.0, 1.0);
 }
 
+// Old sensors were read out column by column, so a bright light spilled into its whole column.
+vec3 streaks(vec3 c, vec2 uv) {
+  const int STEPS = 48; // fewer would miss small bulbs
+  float lod = lodFor(140.0);
+  float sum = 0.0;
+  for (int i = 0; i < STEPS; i++) sum += smoothstep(0.86, 1.0, luma(tap(vec2(uv.x, (float(i) + 0.5) / float(STEPS)), lod)));
+  // a small light already gives a clear line, while a bright sky must not wash out the picture
+  float line = 0.55 * (1.0 - exp(-sum * 0.4));
+  return 1.0 - (1.0 - c) * (1.0 - vec3(1.0, 0.90, 0.98) * line * uSmear);
+}
+
 void main() {
   vec2 at = vec2(vUv.x, 1.0 - vUv.y); // textures hold the image top row first
   vec2 frame = uMirror ? vec2(1.0 - at.x, at.y) : at; // the point in the finished frame
   vec2 uv = warp(frame);                              // the point of the scene that shows up there
   vec3 src = breakUp(readSource(uv), uv);
+  if (uSmear > 0.0) src = streaks(src, uv);
   vec3 bS = texture(uBlurS, uv).rgb;
   vec3 bM = texture(uBlurM, uv).rgb;
   vec3 bL = texture(uBlurL, uv).rgb;

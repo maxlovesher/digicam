@@ -62,9 +62,11 @@ export interface Settings {
     scan: number;
     fisheye: number;
     leak: number;
-    /** Needs moving pictures, like `choppy`: see src/engine/motion.ts. */
+    smear: number;
+    /** Needs moving pictures, like `choppy` and `comb`: see src/engine/motion.ts. */
     trails: number;
     choppy: number;
+    comb: number;
     paletteAmount: number;
     /** An id from PALETTES; null = the first one. */
     palette: string | null;

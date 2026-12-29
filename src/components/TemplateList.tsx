@@ -9,8 +9,8 @@ export type ApplyScope = 'one' | 'all';
 interface Props {
   /** Site-wide templates shipped in /templates. */
   featured: Template[];
-  digicam: Template[];
-  crazy: Template[];
+  /** The ready-made camera looks, by kind. */
+  families: { label: string; templates: Template[] }[];
   builtins: Template[];
   userTemplates: Template[];
   activeId: string | null;
@@ -133,7 +133,7 @@ function TemplateRow({
 }
 
 export function TemplateList(props: Props) {
-  const { featured, digicam, crazy, builtins, userTemplates, activeId, scope, photoCount, previewBitmap } = props;
+  const { featured, families, builtins, userTemplates, activeId, scope, photoCount, previewBitmap } = props;
 
   const readOnlyRows = (list: Template[]) =>
     list.map((t) => (
@@ -244,19 +244,14 @@ export function TemplateList(props: Props) {
         </div>
       )}
 
-      <div className="tpl-group">
-        <div className="tpl-group-head">
-          <span>Digicam</span>
+      {families.map((f) => (
+        <div className="tpl-group" key={f.label}>
+          <div className="tpl-group-head">
+            <span>{f.label}</span>
+          </div>
+          <ul className="tpl-list">{readOnlyRows(f.templates)}</ul>
         </div>
-        <ul className="tpl-list">{readOnlyRows(digicam)}</ul>
-      </div>
-
-      <div className="tpl-group">
-        <div className="tpl-group-head">
-          <span>Crazy</span>
-        </div>
-        <ul className="tpl-list">{readOnlyRows(crazy)}</ul>
-      </div>
+      ))}
 
       <div className="tpl-group">
         <div className="tpl-group-head">

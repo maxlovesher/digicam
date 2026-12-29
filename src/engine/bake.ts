@@ -39,7 +39,7 @@ export function bakeCube(settings: Settings, title: string, size = 33): string {
     grain: { amount: 0 },
     digicam: { flash: 0, glow: 0, fringe: 0, noise: 0, lowres: 0, stamp: 0 },
     lofi: {
-      vhs: 0, glitch: 0, pixel: 0, crush: 0, scan: 0, fisheye: 0, leak: 0,
+      vhs: 0, glitch: 0, pixel: 0, crush: 0, scan: 0, fisheye: 0, leak: 0, smear: 0,
       paletteAmount: paletteOf(settings.lofi.palette).steps ? 0 : settings.lofi.paletteAmount, // a dot pattern isn't a color change
     },
   });

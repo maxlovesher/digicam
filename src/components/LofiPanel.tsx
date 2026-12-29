@@ -29,7 +29,7 @@ export function LofiPanel({ lofi, onPatch }: { lofi: Lofi; onPatch: PatchFn }) {
         <Slider key={key} label={label} value={lofi[key]} min={0} max={100} onChange={(v) => onPatch({ lofi: { [key]: v } })} />
       ))}
       <PaletteOptions lofi={lofi} onPatch={onPatch} />
-      <p className="muted small">Trails and Choppy only show in videos and the live camera.</p>
+      <p className="muted small">Trails, Choppy and Combing only show in videos and the live camera.</p>
     </>
   );
 }
