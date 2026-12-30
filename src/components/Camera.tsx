@@ -3,9 +3,11 @@ import { FrameMixer } from '../engine/motion';
 import { canRecord, record, type Recording } from '../engine/recorder';
 import { Renderer } from '../engine/renderer';
 import { drawThumb } from '../engine/thumbs';
-import { bodyOf, cameraProblem, cropToFrame, isDark, liveSize, nextOf, saveFiles, savesByShare, shotName, TIMERS, ZOOMS, type Shot, type ShotKind } from '../lib/camera';
-import { formatTime } from '../lib/files';
-import { newId } from '../lib/storage';
+import { bodyOf, cameraProblem, cropToFrame, isDark, liveSize, nextOf, savedMessage, saveFiles, savesByShare, shotName, TIMERS, ZOOMS, type Shot, type ShotKind } from '../lib/camera';
+import { inAndroidApp, isApplePhone } from '../lib/device';
+import { withJpegDate } from '../lib/exif';
+import { downloadBlob, formatTime } from '../lib/files';
+import { loadAutoSave, newId, storeAutoSave } from '../lib/storage';
 import type { Settings, Template } from '../lib/types';
 import { CameraRoll } from './CameraRoll';
 import { Icon } from './Icon';
@@ -79,6 +81,11 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
   const [seconds, setSeconds] = useState(0);
   const [rollOpen, setRollOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** An iPhone would open its share sheet after every shot, and web views inside apps can't save at all. */
+  const [canAutoSave] = useState(() => !isApplePhone() && !inAndroidApp());
+  const [autoSave, setAutoSave] = useState(loadAutoSave);
+  /** Where the photos go is worth saying once, not after every shot. */
+  const told = useRef(false);
   const [snapshot, setSnapshot] = useState<ImageBitmap | null>(null);
 
   const video = useRef<HTMLVideoElement>(null);
@@ -101,8 +108,8 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
   }, [digicam, dateOn]);
 
   /** The newest values, for the frame loop and for callbacks that outlive a render. */
-  const now = useRef({ look, zoom, rollOpen, onShot, onMessage });
-  now.current = { look, zoom, rollOpen, onShot, onMessage };
+  const now = useRef({ look, zoom, rollOpen, autoSave, onShot, onSaved, onMessage });
+  now.current = { look, zoom, rollOpen, autoSave: autoSave && canAutoSave, onShot, onSaved, onMessage };
 
   // ---------- the live picture ----------
 
@@ -241,6 +248,16 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
 
   // ---------- taking pictures ----------
 
+  const keep = (shot: Shot) => {
+    const { autoSave, onShot, onSaved, onMessage } = now.current;
+    onShot(shot);
+    if (!autoSave || document.hidden) return; // a page in the background can't start a download
+    downloadBlob(shot.file, shot.file.name);
+    onSaved([shot.id]);
+    if (!told.current) onMessage(savedMessage([shot.file]));
+    told.current = true;
+  };
+
   const takePhoto = async () => {
     const v = video.current!;
     const at = Date.now();
@@ -261,10 +278,11 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
     bitmap.close();
     // Not awaited: encoding is the slow part, and the next picture shouldn't have to wait for it.
     Promise.all([toJpeg(graded, 0.92), toJpeg(plain, 0.95)])
-      .then(([done, raw]) => {
+      .then(([plainDone, raw]) => {
+        const done = withJpegDate(plainDone, at);
         const file = (b: Blob) => new File([b], shotName(at, b.type), { type: b.type, lastModified: at });
         const url = URL.createObjectURL(done);
-        now.current.onShot({ id: newId(), kind: 'photo', file: file(done), raw: file(raw), look, url, poster: url, seconds: 0, saved: false });
+        keep({ id: newId(), kind: 'photo', file: file(done), raw: file(raw), look, url, poster: url, seconds: 0, saved: false });
       })
       .catch((e) => now.current.onMessage(`Couldn't keep that photo: ${errorText(e)}`));
   };
@@ -293,7 +311,7 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
     const blob = await c.rec.stop();
     if (!blob.size) return now.current.onMessage('That clip was too short to keep');
     const file = new File([blob], shotName(c.startedAt, blob.type), { type: blob.type, lastModified: c.startedAt });
-    now.current.onShot({ id: newId(), kind: 'video', file, raw: null, look: c.look, url: URL.createObjectURL(blob), poster: c.poster, seconds: length, saved: false });
+    keep({ id: newId(), kind: 'video', file, raw: null, look: c.look, url: URL.createObjectURL(blob), poster: c.poster, seconds: length, saved: false });
   };
 
   const press = async () => {
@@ -450,7 +468,7 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
     try {
       if (!(await saveFiles(files))) return;
       onSaved(unsaved.map((s) => s.id));
-      if (!savesByShare(files)) onMessage(files.length === 1 ? `Saved ${files[0].name}` : `Saved ${files.length} files`);
+      if (!savesByShare(files)) onMessage(savedMessage(files));
     } catch (e) {
       onMessage(`Couldn't save: ${errorText(e)}`);
     } finally {
@@ -510,12 +528,25 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
         <div className="cam-picker" inert={recording}>
           {picker}
         </div>
-        <div className="seg small" role="group" aria-label="Photo or video">
-          {(['photo', 'video'] as const).map((m) => (
-            <button key={m} className={`seg-btn${mode === m ? ' is-active' : ''}`} aria-pressed={mode === m} disabled={locked || (m === 'video' && !canRecord())} onClick={() => setMode(m)}>
-              {m === 'photo' ? 'Photo' : 'Video'}
-            </button>
-          ))}
+        <div className="cam-mode">
+          <div className="seg small" role="group" aria-label="Photo or video">
+            {(['photo', 'video'] as const).map((m) => (
+              <button key={m} className={`seg-btn${mode === m ? ' is-active' : ''}`} aria-pressed={mode === m} disabled={locked || (m === 'video' && !canRecord())} onClick={() => setMode(m)}>
+                {m === 'photo' ? 'Photo' : 'Video'}
+              </button>
+            ))}
+          </div>
+          {canAutoSave &&
+            tool(
+              'Auto-save',
+              autoSave,
+              () => {
+                setAutoSave(!autoSave);
+                storeAutoSave(!autoSave);
+              },
+              locked,
+              'Save every shot as soon as it’s taken',
+            )}
         </div>
         <div className="cam-controls">
           {latest ? (

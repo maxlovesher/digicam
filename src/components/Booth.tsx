@@ -4,6 +4,7 @@ import { Renderer } from '../engine/renderer';
 import { BOOTH_LAYOUTS, cropToShot, PAPERS, type BoothLayout, type Paper } from '../lib/booth';
 import { cameraProblem } from '../lib/camera';
 import { defaultSettings } from '../lib/defaults';
+import { isAndroid } from '../lib/device';
 import { downloadBlob } from '../lib/files';
 import { formatStamp } from '../lib/stamp';
 import type { Template } from '../lib/types';
@@ -223,9 +224,9 @@ export function Booth({ looks, sample, onClose, onEdit, onMessage }: Props) {
   const save = async () => {
     try {
       downloadBlob(await toJpeg(print.current!), `photo-booth-${takenAt}.jpg`);
-      onMessage('Saved your print');
+      onMessage(isAndroid() ? 'Saved your print. In your gallery, look in the Download album.' : 'Saved your print');
     } catch (e) {
-      onMessage(cameraProblem(e));
+      onMessage(`Couldn't save: ${e instanceof Error ? e.message : String(e)}`);
     }
   };
 

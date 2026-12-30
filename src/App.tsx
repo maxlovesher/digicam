@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Booth } from './components/Booth';
 import { Camera } from './components/Camera';
+import { InAppDialog } from './components/InAppDialog';
 import { EditPanel } from './components/EditPanel';
 import { ExportMenu, type ExportOptions } from './components/ExportMenu';
 import { Filmstrip } from './components/Filmstrip';
@@ -20,6 +21,7 @@ import { OLD_CAM_TEMPLATES } from './lib/oldcams';
 import { BUILTIN_TEMPLATES, DIGICAM_TEMPLATES, defaultSettings, mergeSettings, scaleSettings, type DeepPartial } from './lib/defaults';
 import { takenDate } from './lib/exif';
 import { FEATURED_TEMPLATES } from './lib/featured';
+import { inAndroidApp, isAndroid } from './lib/device';
 import { decodeImage, downloadBlob, isImageFile, isVideoFile, LUT_EXT, PRESET_EXT, readVideo, slug, stem } from './lib/files';
 import { isTyping, usesArrows } from './lib/keys';
 import { addLut, parseCube, type Lut } from './lib/luts';
@@ -81,6 +83,7 @@ export default function App() {
   const [mode, setMode] = useState<Mode>(loadMode);
   const [boothOpen, setBoothOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [inApp, setInApp] = useState(() => inAndroidApp());
   const [shots, setShots] = useState<Shot[]>([]);
   const [welcome, setWelcome] = useState(true);
   const [sample, setSample] = useState<ImageBitmap | null>(null);
@@ -282,7 +285,11 @@ export default function App() {
 
   const exportTemplates = (ts: Template[]) => {
     const blob = new Blob([templatesToJson(ts)], { type: 'application/json' });
-    downloadBlob(blob, ts.length === 1 ? `${slug(ts[0].name)}.digicam.json` : 'digicam-looks.json');
+    try {
+      downloadBlob(blob, ts.length === 1 ? `${slug(ts[0].name)}.digicam.json` : 'digicam-looks.json');
+    } catch (e) {
+      setToast(`Couldn't export: ${errorText(e)}`);
+    }
   };
 
   const exportCube = (settings: Settings, name: string) => {
@@ -471,7 +478,8 @@ export default function App() {
         signal: ctrl.signal,
         onProgress: (done, total, label) => setProgress({ done, total, label }),
       });
-      setToast(dir ? `Saved ${plural(n, 'file')} to the folder` : `Exported ${plural(n, 'file')}`);
+      const where = isAndroid() && n === 1 ? '. In your gallery, look in the Download album.' : ''; // more than one is a ZIP
+      setToast(dir ? `Saved ${plural(n, 'file')} to the folder` : `Exported ${plural(n, 'file')}${where}`);
     } catch (e) {
       setToast(e instanceof ExportCanceled ? 'Export canceled' : `Export failed: ${errorText(e)}`);
     } finally {
@@ -752,6 +760,7 @@ export default function App() {
           }}
         />
       )}
+      {inApp && <InAppDialog onClose={() => setInApp(false)} />}
       {progress && (
         <div className="progress" role="status">
           <span className="progress-text">

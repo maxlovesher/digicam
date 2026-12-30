@@ -1,3 +1,5 @@
+import { inAndroidApp } from './device';
+
 export const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i;
 export const PRESET_EXT = /\.(xmp|json)$/i;
 export const LUT_EXT = /\.cube$/i;
@@ -112,6 +114,8 @@ export async function decodeImage(file: Blob, maxEdge = Infinity): Promise<Image
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {
+  // The click below would do nothing there, and the app would still say "Saved".
+  if (inAndroidApp()) throw new Error('the app you opened this in can’t save files. Open DiGICam in your browser instead.');
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -119,7 +123,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000); // phones may ask where to put the file first
 }
 
 export const stem = (name: string) => name.replace(/\.[^.]+$/, '');

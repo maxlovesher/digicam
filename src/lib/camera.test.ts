@@ -32,10 +32,10 @@ describe('recording', () => {
   });
 
   it('names files by date and type', () => {
-    const ms = new Date(2004, 7, 21, 9, 5, 30).getTime();
-    expect(shotName(ms, 'image/jpeg')).toBe('digicam-20040821-090530.jpg');
-    expect(shotName(ms, 'video/mp4;codecs=avc1')).toBe('digicam-20040821-090530.mp4');
-    expect(shotName(ms, 'video/webm')).toBe('digicam-20040821-090530.webm');
+    const ms = new Date(2004, 7, 21, 9, 5, 30, 7).getTime();
+    expect(shotName(ms, 'image/jpeg')).toBe('digicam-20040821-090530-007.jpg');
+    expect(shotName(ms, 'video/mp4;codecs=avc1')).toBe('digicam-20040821-090530-007.mp4');
+    expect(shotName(ms, 'video/webm')).toBe('digicam-20040821-090530-007.webm');
   });
 });
 

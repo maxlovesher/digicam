@@ -52,3 +52,39 @@ export async function takenDate(file: File): Promise<number> {
   const head = await file.slice(0, 256 * 1024).arrayBuffer().catch(() => null);
   return (head && readJpegDate(head)) ?? file.lastModified;
 }
+
+const OFFSET_TIME_ORIGINAL = 0x9011;
+
+/** Adds the date taken to a JPEG that has no EXIF yet. Canvases don't write one, and gallery apps sort by it. */
+export function withJpegDate(jpeg: Blob, ms: number): Blob {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const date = `${d.getFullYear()}:${two(d.getMonth() + 1)}:${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}\0`;
+  const east = -d.getTimezoneOffset();
+  const zone = `${east < 0 ? '-' : '+'}${two(Math.floor(Math.abs(east) / 60))}:${two(Math.abs(east) % 60)}\0`;
+
+  // Offsets below count from the TIFF header, which starts at byte 12 of what gets inserted.
+  const v = new DataView(new ArrayBuffer(96));
+  const base = 12;
+  const text = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  const entry = (at: number, tag: number, type: number, count: number, value: number) => {
+    v.setUint16(base + at, tag);
+    v.setUint16(base + at + 2, type);
+    v.setUint32(base + at + 4, count);
+    v.setUint32(base + at + 8, value);
+  };
+  v.setUint16(0, 0xffd8);
+  v.setUint16(2, 0xffe1);
+  v.setUint16(4, 92); // everything after the marker
+  text(6, 'Exif\0\0');
+  text(base, 'MM\0*');
+  v.setUint32(base + 4, 8);
+  v.setUint16(base + 8, 1);
+  entry(10, EXIF_IFD, 4, 1, 26);
+  v.setUint16(base + 26, 2);
+  entry(28, DATE_TIME_ORIGINAL, 2, date.length, 56);
+  entry(40, OFFSET_TIME_ORIGINAL, 2, zone.length, 76);
+  text(base + 56, date);
+  text(base + 76, zone);
+  return new Blob([v.buffer, jpeg.slice(2)], { type: jpeg.type });
+}

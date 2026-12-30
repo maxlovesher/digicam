@@ -197,6 +197,7 @@ code {
   background: var(--bg1);
   white-space: nowrap;
   transition: background 0.12s, border-color 0.12s;
+  text-decoration: none;
   font-weight: 500;
 }
 
@@ -2165,6 +2166,12 @@ input.slider-input {
   grid-template-columns: 108px 72px 108px;
   align-items: center;
   gap: 22px;
+}
+
+.cam-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .cam-side {

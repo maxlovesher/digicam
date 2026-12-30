@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { canShare, saveFiles, savesByShare, shareFiles, type Shot } from '../lib/camera';
+import { canShare, savedMessage, saveFiles, savesByShare, shareFiles, type Shot } from '../lib/camera';
+import { isAndroid } from '../lib/device';
 import { formatTime } from '../lib/files';
 import { Icon } from './Icon';
 
@@ -32,7 +33,7 @@ export function CameraRoll({ shots, onClose, onSaved, onDelete, onEdit, onMessag
     try {
       if (!(await saveFiles(list))) return;
       onSaved(which);
-      if (!savesByShare(list)) onMessage(list.length === 1 ? `Saved ${list[0].name}` : `Saved ${list.length} files`);
+      if (!savesByShare(list)) onMessage(savedMessage(list));
     } catch (e) {
       onMessage(`Couldn't save: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -89,7 +90,7 @@ export function CameraRoll({ shots, onClose, onSaved, onDelete, onEdit, onMessag
         )}
         <p className="muted small roll-note">
           {shot.look.name}
-          {shot.saved ? ' · Saved' : ' · Not saved yet'}
+          {!shot.saved ? ' · Not saved yet' : isAndroid() ? ' · Saved in your Download album' : ' · Saved'}
         </p>
         <div className="roll-actions">
           <button className="btn btn-lg" onClick={remove}>

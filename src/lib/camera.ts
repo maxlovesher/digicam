@@ -1,3 +1,4 @@
+import { inAndroidApp, isAndroid, isApplePhone } from './device';
 import { downloadBlob } from './files';
 import type { Template } from './types';
 
@@ -33,6 +34,8 @@ const BODIES: Record<string, string> = {
   'builtin-old-disk': '#8b9099',
   'builtin-old-range': '#3b3a38',
   'builtin-old-glass': '#eceeea',
+  'builtin-old-razor': '#a9afb8',
+  'builtin-old-gold': '#d8bf97',
   'builtin-old-button': '#31456b',
   'builtin-old-flip': '#d9a3c7',
   'builtin-old-slider': '#1f2023',
@@ -100,13 +103,13 @@ export const recordingType = (supported: (type: string) => boolean): string | nu
 
 const two = (n: number) => String(n).padStart(2, '0');
 
-/** e.g. digicam-20040821-090530.jpg */
+/** e.g. digicam-20040821-090530-120.jpg. The last part keeps two quick shots from sharing a name, which makes phones ask before saving. */
 export function shotName(ms: number, mime: string): string {
   const d = new Date(ms);
   const day = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}`;
   const time = `${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
   const ext = mime.startsWith('video/mp4') ? 'mp4' : mime.startsWith('video/') ? 'webm' : 'jpg';
-  return `digicam-${day}-${time}.${ext}`;
+  return `digicam-${day}-${time}-${String(d.getMilliseconds()).padStart(3, '0')}.${ext}`;
 }
 
 export function cameraProblem(e: unknown): string {
@@ -116,9 +119,6 @@ export function cameraProblem(e: unknown): string {
   if (name === 'NotReadableError') return 'Another app is using the camera. Close it, then try again.';
   return `Couldn't start the camera${e instanceof Error ? `: ${e.message}` : ''}`;
 }
-
-/** iPads say they are Macs, but no Mac has a touch screen. */
-const isApplePhone = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 export const canShare = (files: File[]) => !!navigator.canShare?.({ files });
 
@@ -136,9 +136,15 @@ export async function shareFiles(files: File[]): Promise<boolean> {
   }
 }
 
+/** Android files downloads under Download, and gallery apps show that as an album of its own instead of with the camera's photos. */
+export function savedMessage(files: File[]): string {
+  if (isAndroid()) return `Saved${files.length > 1 ? ` ${files.length} files` : ''}. In your gallery, look in the Download album.`;
+  return files.length === 1 ? `Saved ${files[0].name}` : `Saved ${files.length} files`;
+}
+
 /** Puts the files on the device. False when the person changed their mind. */
 export async function saveFiles(files: File[]): Promise<boolean> {
-  if (savesByShare(files)) return shareFiles(files);
+  if (savesByShare(files) || (inAndroidApp() && canShare(files))) return shareFiles(files);
   for (const [i, f] of files.entries()) {
     if (i) await new Promise((r) => setTimeout(r, 300)); // browsers drop downloads that start all at once
     downloadBlob(f, f.name);
