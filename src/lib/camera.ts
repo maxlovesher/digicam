@@ -1,3 +1,4 @@
+import { downloadBlob } from './files';
 import type { Template } from './types';
 
 export type ShotKind = 'photo' | 'video';
@@ -123,3 +124,24 @@ export const canShare = (files: File[]) => !!navigator.canShare?.({ files });
 
 /** On an iPhone a download lands in Files; only the share sheet can put it in Photos. */
 export const savesByShare = (files: File[]) => isApplePhone() && canShare(files);
+
+/** True once shared; false when the person closed the share sheet. */
+export async function shareFiles(files: File[]): Promise<boolean> {
+  try {
+    await navigator.share({ files });
+    return true;
+  } catch (e) {
+    if (e instanceof Error && e.name === 'AbortError') return false;
+    throw e;
+  }
+}
+
+/** Puts the files on the device. False when the person changed their mind. */
+export async function saveFiles(files: File[]): Promise<boolean> {
+  if (savesByShare(files)) return shareFiles(files);
+  for (const [i, f] of files.entries()) {
+    if (i) await new Promise((r) => setTimeout(r, 300)); // browsers drop downloads that start all at once
+    downloadBlob(f, f.name);
+  }
+  return true;
+}

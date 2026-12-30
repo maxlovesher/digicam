@@ -2162,10 +2162,14 @@ input.slider-input {
 
 .cam-controls {
   display: grid;
-  grid-template-columns: 56px 72px 56px;
+  grid-template-columns: 108px 72px 108px;
   align-items: center;
-  justify-items: center;
-  gap: 34px;
+  gap: 22px;
+}
+
+.cam-side {
+  display: flex;
+  gap: 12px;
 }
 
 .cam-shutter {
@@ -2209,6 +2213,7 @@ input.slider-input {
 
 .cam-last {
   position: relative;
+  justify-self: end;
   width: 52px;
   height: 52px;
   padding: 0;
@@ -2226,7 +2231,7 @@ input.slider-input {
   border-radius: inherit;
 }
 
-.cam-last span {
+.cam-badge {
   position: absolute;
   top: -6px;
   right: -6px;
@@ -2240,7 +2245,8 @@ input.slider-input {
   line-height: 20px;
 }
 
-.cam-flip {
+.cam-round {
+  position: relative;
   width: 48px;
   height: 48px;
   display: grid;
@@ -2251,12 +2257,17 @@ input.slider-input {
   background: var(--bg3);
 }
 
-.cam-flip .icon {
+.cam-round .icon {
   width: 22px;
   height: 22px;
 }
 
-.cam-flip:disabled,
+.cam-save:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+}
+
+.cam-round:disabled,
 .cam-last:disabled {
   opacity: 0.4;
   cursor: default;
@@ -2374,7 +2385,22 @@ input.slider-input {
   }
 
   .cam-controls {
-    gap: 16px;
+    grid-template-columns: 90px 66px 90px;
+    gap: 8px;
+  }
+
+  .cam-shutter {
+    width: 66px;
+    height: 66px;
+  }
+
+  .cam-side {
+    gap: 6px;
+  }
+
+  .cam-round {
+    width: 42px;
+    height: 42px;
   }
 }
 

@@ -13,6 +13,7 @@ const PATHS = {
   redo: 'M10.5 3l3 3-3 3M13.5 6h-7a3.8 3.8 0 0 0 0 7.5H10',
   export: 'M8 10V2M5 4.8L8 1.8l3 3M2.5 9.5v4h11v-4',
   add: 'M8 3v10M3 8h10',
+  check: 'M3 8.5l3.2 3.2L13 4.8',
   import: 'M8 2v8M5 7.2l3 3 3-3M2.5 9.5v4h11v-4',
   close: 'M4 4l8 8M12 4l-8 8',
   more: 'M3.2 8h.1M8 8h.1M12.7 8h.1',

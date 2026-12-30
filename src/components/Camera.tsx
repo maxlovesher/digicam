@@ -3,7 +3,7 @@ import { FrameMixer } from '../engine/motion';
 import { canRecord, record, type Recording } from '../engine/recorder';
 import { Renderer } from '../engine/renderer';
 import { drawThumb } from '../engine/thumbs';
-import { bodyOf, cameraProblem, cropToFrame, isDark, liveSize, nextOf, shotName, TIMERS, ZOOMS, type Shot, type ShotKind } from '../lib/camera';
+import { bodyOf, cameraProblem, cropToFrame, isDark, liveSize, nextOf, saveFiles, savesByShare, shotName, TIMERS, ZOOMS, type Shot, type ShotKind } from '../lib/camera';
 import { formatTime } from '../lib/files';
 import { newId } from '../lib/storage';
 import type { Settings, Template } from '../lib/types';
@@ -78,6 +78,7 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [rollOpen, setRollOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [snapshot, setSnapshot] = useState<ImageBitmap | null>(null);
 
   const video = useRef<HTMLVideoElement>(null);
@@ -441,6 +442,23 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
   const latest = shots[0];
   const locked = recording || busy;
 
+  /** Everything not saved yet, so a burst takes one tap as well. */
+  const unsaved = shots.filter((s) => !s.saved);
+  const saveShots = async () => {
+    const files = unsaved.map((s) => s.file);
+    setSaving(true);
+    try {
+      if (!(await saveFiles(files))) return;
+      onSaved(unsaved.map((s) => s.id));
+      if (!savesByShare(files)) onMessage(files.length === 1 ? `Saved ${files[0].name}` : `Saved ${files.length} files`);
+    } catch (e) {
+      onMessage(`Couldn't save: ${errorText(e)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const saveLabel = !unsaved.length ? 'Saved' : unsaved.length > 1 ? `Save ${unsaved.length} shots` : `Save this ${unsaved[0].kind}`;
+
   return (
     <div className="cam" role="dialog" aria-modal="true" aria-label="Camera">
       <header className="cam-head" inert={rollOpen}>
@@ -503,7 +521,7 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
           {latest ? (
             <button className="cam-last" onClick={() => setRollOpen(true)} disabled={locked} aria-label={`See your ${shots.length} shots`} title="Your shots">
               <img src={latest.poster} alt="" />
-              <span>{shots.length}</span>
+              <span className="cam-badge">{shots.length}</span>
             </button>
           ) : (
             <span />
@@ -516,13 +534,19 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
           >
             <span />
           </button>
-          {cameras.length > 1 ? (
-            <button className="cam-flip" onClick={flip} disabled={locked || !ready} aria-label="Switch camera" title="Switch camera">
-              <Icon name="flip" />
-            </button>
-          ) : (
-            <span />
-          )}
+          <div className="cam-side">
+            {latest && (
+              <button className="cam-round cam-save" onClick={saveShots} disabled={locked || saving || !unsaved.length} aria-label={saveLabel} title={saveLabel}>
+                <Icon name={unsaved.length ? 'import' : 'check'} />
+                {unsaved.length > 1 && <span className="cam-badge">{unsaved.length}</span>}
+              </button>
+            )}
+            {cameras.length > 1 && (
+              <button className="cam-round" onClick={flip} disabled={locked || !ready} aria-label="Switch camera" title="Switch camera">
+                <Icon name="flip" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

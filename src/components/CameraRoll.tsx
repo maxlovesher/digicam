@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { canShare, savesByShare, type Shot } from '../lib/camera';
-import { downloadBlob, formatTime } from '../lib/files';
+import { canShare, saveFiles, savesByShare, shareFiles, type Shot } from '../lib/camera';
+import { formatTime } from '../lib/files';
 import { Icon } from './Icon';
 
 interface Props {
@@ -11,8 +11,6 @@ interface Props {
   onEdit: (shot: Shot) => void;
   onMessage: (text: string) => void;
 }
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The pictures and clips taken so far: look at them, then save, share, edit or delete. */
 export function CameraRoll({ shots, onClose, onSaved, onDelete, onEdit, onMessage }: Props) {
@@ -30,29 +28,11 @@ export function CameraRoll({ shots, onClose, onSaved, onDelete, onEdit, onMessag
   const all = shots.map((s) => s.file);
   const ids = shots.map((s) => s.id);
 
-  /** True once shared; false when the person closed the share sheet. */
-  const share = async (list: File[]) => {
-    try {
-      await navigator.share({ files: list });
-      return true;
-    } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') return false;
-      throw e;
-    }
-  };
-
   const save = async (list: File[], which: string[]) => {
     try {
-      if (savesByShare(list)) {
-        if (await share(list)) onSaved(which);
-        return;
-      }
-      for (const [i, f] of list.entries()) {
-        if (i) await sleep(300); // browsers drop downloads that start all at once
-        downloadBlob(f, f.name);
-      }
+      if (!(await saveFiles(list))) return;
       onSaved(which);
-      onMessage(list.length === 1 ? `Saved ${list[0].name}` : `Saved ${list.length} files`);
+      if (!savesByShare(list)) onMessage(list.length === 1 ? `Saved ${list[0].name}` : `Saved ${list.length} files`);
     } catch (e) {
       onMessage(`Couldn't save: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -122,7 +102,7 @@ export function CameraRoll({ shots, onClose, onSaved, onDelete, onEdit, onMessag
             <button
               className="btn btn-lg"
               onClick={() =>
-                share(files)
+                shareFiles(files)
                   .then((ok) => ok && onSaved([shot.id]))
                   .catch((e) => onMessage(`Couldn't share: ${e instanceof Error ? e.message : String(e)}`))
               }
