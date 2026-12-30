@@ -63,6 +63,7 @@ export interface Settings {
     fisheye: number;
     leak: number;
     smear: number;
+    mush: number;
     /** Needs moving pictures, like `choppy` and `comb`: see src/engine/motion.ts. */
     trails: number;
     choppy: number;

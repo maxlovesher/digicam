@@ -6,6 +6,7 @@ export const LOFI_CONTROLS = [
   { key: 'vhs', label: 'VHS', hint: 'Wobbly tape, bleeding color, tracking lines' },
   { key: 'glitch', label: 'Glitch', hint: 'Slices jump sideways and colors split' },
   { key: 'pixel', label: 'Pixels', hint: 'Big square pixels' },
+  { key: 'mush', label: 'Smudge', hint: 'A cheap phone chip: smeary, with chunky colored specks' },
   { key: 'crush', label: 'Crush', hint: 'Saved and re-uploaded a hundred times' },
   { key: 'scan', label: 'Scanlines', hint: 'An old TV screen' },
   { key: 'fisheye', label: 'Fisheye', hint: 'Bulging skate-video lens' },

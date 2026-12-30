@@ -108,6 +108,7 @@ uniform float uScan;
 uniform float uFisheye;
 uniform float uLeak;
 uniform float uSmear;
+uniform float uMush;
 uniform float uPalette;
 uniform bool uPalSteps;
 uniform vec3 uPal[5];      // dark to bright
@@ -290,6 +291,23 @@ vec3 breakUp(vec3 c, vec2 uv) {
   return clamp(c, 0.0, 1.0);
 }
 
+// Early phones: a soft tiny picture, sharpened until it had halos, full of coarse colored specks.
+vec3 smudge(vec3 c, vec2 uv) {
+  float n = mix(900.0, 250.0, sqrt(uMush));
+  vec2 cell = longEdge() / uImageSize / n;
+  float lod = lodFor(n);
+  // four taps between the cells hide the squares that one enlarged tap would show
+  vec3 soft = vec3(0.0);
+  for (int i = 0; i < 4; i++) soft += tap(uv + cell * 0.5 * vec2(i < 2 ? -1.0 : 1.0, i % 2 == 0 ? -1.0 : 1.0), lod) / 4.0;
+  soft += (soft - tap(uv, lod + 2.0)) * 0.55;
+  c = mix(c, soft, min(uMush * 3.0, 1.0));
+  vec2 q = uv * uImageSize / longEdge() * 215.0 + uSeed;
+  vec3 speck = vec3(vnoise(q), vnoise(q + 47.3), vnoise(q + 91.7)) - 0.5;
+  vec3 blotch = vec3(vnoise(q * 0.4 + 7.0), vnoise(q * 0.4 + 61.0), vnoise(q * 0.4 + 113.0)) - 0.5;
+  // dim light is where those sensors fell apart
+  return c + (speck + (blotch - luma(blotch)) * 0.35) * vec3(1.0, 1.0, 0.75) * uMush * mix(0.135, 0.045, smoothstep(0.0, 0.8, luma(c)));
+}
+
 // Old sensors were read out column by column, so a bright light spilled into its whole column.
 vec3 streaks(vec3 c, vec2 uv) {
   const int STEPS = 48; // fewer would miss small bulbs
@@ -306,6 +324,7 @@ void main() {
   vec2 frame = uMirror ? vec2(1.0 - at.x, at.y) : at; // the point in the finished frame
   vec2 uv = warp(frame);                              // the point of the scene that shows up there
   vec3 src = breakUp(readSource(uv), uv);
+  if (uMush > 0.0) src = clamp(smudge(src, uv), 0.0, 1.0);
   if (uSmear > 0.0) src = streaks(src, uv);
   vec3 bS = texture(uBlurS, uv).rgb;
   vec3 bM = texture(uBlurM, uv).rgb;
