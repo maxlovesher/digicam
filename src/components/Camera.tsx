@@ -4,7 +4,7 @@ import { canRecord, record, type Recording } from '../engine/recorder';
 import { Renderer } from '../engine/renderer';
 import { drawThumb } from '../engine/thumbs';
 import { bodyOf, cameraProblem, cropToFrame, isDark, liveSize, nextOf, savedMessage, saveFiles, savesByShare, shotName, TIMERS, ZOOMS, type Shot, type ShotKind } from '../lib/camera';
-import { inAndroidApp, isApplePhone } from '../lib/device';
+import { inAndroidApp, isAndroid, isApplePhone } from '../lib/device';
 import { withJpegDate } from '../lib/exif';
 import { downloadBlob, formatTime } from '../lib/files';
 import { loadAutoSave, newId, storeAutoSave } from '../lib/storage';
@@ -84,7 +84,7 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
   /** An iPhone would open its share sheet after every shot, and web views inside apps can't save at all. */
   const [canAutoSave] = useState(() => !isApplePhone() && !inAndroidApp());
   const [autoSave, setAutoSave] = useState(loadAutoSave);
-  /** Where the photos go is worth saying once, not after every shot. */
+  /** How to save, or where the photos went, is worth saying once, not after every shot. */
   const told = useRef(false);
   const [snapshot, setSnapshot] = useState<ImageBitmap | null>(null);
 
@@ -251,6 +251,11 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
   const keep = (shot: Shot) => {
     const { autoSave, onShot, onSaved, onMessage } = now.current;
     onShot(shot);
+    if (!autoSave && isAndroid() && !inAndroidApp()) {
+      // People expect a camera to put its photos in the gallery, and lost them by not saving.
+      if (!told.current) onMessage('Not in your gallery yet. Tap the orange button to save.');
+      told.current = true;
+    }
     if (!autoSave || document.hidden) return; // a page in the background can't start a download
     downloadBlob(shot.file, shot.file.name);
     onSaved([shot.id]);
@@ -543,6 +548,7 @@ export function Camera({ groups, sample, shots, onShot, onSaved, onDelete, onEdi
               () => {
                 setAutoSave(!autoSave);
                 storeAutoSave(!autoSave);
+                told.current = false; // the other way of saving has its own hint
               },
               locked,
               'Save every shot as soon as it’s taken',

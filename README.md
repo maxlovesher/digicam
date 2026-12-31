@@ -40,8 +40,8 @@ stay in their own browser.
 - **Old cams**: fifteen looks modelled on old phones, camcorders and pocket digicams in movie mode, with light streaks
   from bright lamps and combed edges on anything that moves.
 - **Camera**: pick a digicam and shoot photos or video with it live, on a phone or with a webcam. Front and back camera,
-  flash, timer, zoom, date on or off, and sound for video. Save, share or edit what you took. Auto-save (on by default
-  on Android) saves every shot as you take it.
+  flash, timer, zoom, date on or off, and sound for video. Save, share or edit what you took. Auto-save (off until
+  you turn it on) saves every shot as you take it.
 - **Photo booth**: your camera with any look live on it, a countdown, and a strip, grid or single print to save or edit.
   The camera is on only while the booth is taking pictures, and nothing is uploaded.
 - **Simple** or **Advanced**: a strip of looks with one dial at a time, or every panel at once.

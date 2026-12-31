@@ -1,4 +1,3 @@
-import { isAndroid } from './device';
 import { defaultSettings, mergeSettings } from './defaults';
 import { exportLutFiles, importLutFiles } from './luts';
 import { readStored } from './stored';
@@ -95,15 +94,13 @@ export function saveMode(mode: Mode): void {
 
 const AUTO_SAVE_KEY = 'digicam.autosave.v1';
 
-/** Whether the camera saves every shot by itself. On for Android, where people expect their photos in the gallery. */
+/** Whether the camera saves every shot by itself. Off until someone turns it on: many phones ask before every download. */
 export function loadAutoSave(): boolean {
   try {
-    const saved = localStorage.getItem(AUTO_SAVE_KEY);
-    if (saved) return saved === 'on';
+    return localStorage.getItem(AUTO_SAVE_KEY) === 'on';
   } catch {
-    // storage blocked: use the default
+    return false; // storage blocked
   }
-  return isAndroid();
 }
 
 export function storeAutoSave(on: boolean): void {
