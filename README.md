@@ -37,8 +37,8 @@ stay in their own browser.
   (when the photo was taken, or your own text). Eight ready-made digicam looks.
 - **Lo-fi**: broken on purpose — VHS, glitch, big pixels, crushed quality, scanlines, fisheye, light leaks, ghost trails,
   dropped frames and color maps (night vision, thermal, handheld game…). Fourteen ready-made **Crazy** looks.
-- **Old cams**: fifteen looks modelled on old phones, camcorders and pocket digicams in movie mode, with light streaks
-  from bright lamps and combed edges on anything that moves.
+- **Old cams**: eighteen looks modelled on phones, camcorders, compacts and a first DSLR, some with light streaks
+  from bright lamps or combed edges on anything that moves.
 - **Camera**: pick a digicam and shoot photos or video with it live, on a phone or with a webcam. Front and back camera,
   flash, timer, zoom, date on or off, and sound for video. Save, share or edit what you took. Auto-save (off until
   you turn it on) saves every shot as you take it.

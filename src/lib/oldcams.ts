@@ -1,7 +1,7 @@
 import { builtin } from './defaults';
 import type { Template } from './types';
 
-/** Modelled on how real phones, camcorders and compacts filmed between about 1990 and 2008. */
+/** Modelled on how real phones, camcorders and compacts of their day looked, from about 1990 on. */
 export const OLD_CAM_TEMPLATES: Template[] = [
   builtin('old-music', 'Music Phone', 'Little red slider, smeary night clips', {
     exposure: -0.05,
@@ -89,6 +89,68 @@ export const OLD_CAM_TEMPLATES: Template[] = [
     hsl: { orange: { sat: -14, lum: 6 }, green: { hue: 8, sat: 6 }, blue: { hue: -8, sat: 8 } },
     digicam: { glow: 8, noise: 9, lowres: 22 },
     grading: { shadows: { hue: 215, sat: 6 }, highlights: { hue: 46, sat: 10 } },
+  }),
+  builtin('old-notch', 'Notch Phone', 'Soft skin, shadows opened up, 2018', {
+    exposure: 0.16,
+    contrast: -4,
+    highlights: -28,
+    shadows: 36,
+    whites: 20,
+    blacks: 6,
+    temp: 2,
+    tint: 2,
+    vibrance: 16,
+    clarity: -6,
+    texture: -34,
+    hsl: { orange: { hue: 3, sat: -6, lum: 8 }, blue: { hue: -4, sat: 8 } },
+    digicam: { noise: 4 },
+    grading: { highlights: { hue: 44, sat: 8 } },
+  }),
+  builtin('old-starter', 'First DSLR', 'Warm skin, rich reds, creamy light', {
+    exposure: 0.1,
+    contrast: 20,
+    highlights: -8,
+    shadows: 6,
+    whites: 8,
+    blacks: -8,
+    temp: 4,
+    tint: 6,
+    vibrance: 10,
+    saturation: 2,
+    clarity: 6,
+    texture: 10,
+    hsl: {
+      red: { hue: -4, sat: 4, lum: -4 },
+      orange: { hue: -4, sat: -10, lum: 10 },
+      green: { hue: -8, sat: 4 },
+      blue: { sat: 10, lum: -6 },
+    },
+    vignette: { amount: -12, midpoint: 46, feather: 86 },
+    digicam: { glow: 5 },
+    grading: { highlights: { hue: 34, sat: 8 } },
+  }),
+  builtin('old-street', 'Street Compact', 'Punchy slide film, dark corners', {
+    exposure: -0.04,
+    contrast: 34,
+    highlights: 0,
+    shadows: 12,
+    blacks: -10,
+    temp: -4,
+    tint: 3,
+    vibrance: 10,
+    saturation: 6,
+    clarity: 20,
+    texture: 18,
+    hsl: {
+      red: { hue: 3, sat: 2, lum: -2 },
+      yellow: { hue: -4, sat: -6 },
+      green: { hue: -14, sat: -8, lum: -8 },
+      aqua: { hue: 8 },
+      blue: { hue: -10, sat: 10, lum: -14 },
+    },
+    vignette: { amount: -28, midpoint: 42, feather: 80 },
+    grain: { amount: 16, size: 22, roughness: 50 },
+    grading: { shadows: { hue: 205, sat: 12 }, highlights: { hue: 50, sat: 8 } },
   }),
   builtin('old-button', 'Button Phone', 'Tiny 3GP clip, sent over Bluetooth', {
     exposure: 0.15,
